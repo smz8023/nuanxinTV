@@ -6,10 +6,10 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 import type {
-  RemakeCapabilities, RemakeCastMember, RemakeDetectedRole, RemakeFaceBox, RemakeEstimate, RemakeJob, RemakeLibraryItem,
-  RemakeMode, RemakeSample, RemakeSession, RemakeShotPatch, RemakeShotState, RemakeStoryBeat,
+  RemakeCapabilities, RemakeCastMember, RemakeFaceBox, RemakeEstimate, RemakeJob, RemakeLibraryItem,
+RemakeMode, RemakeSample, RemakeSession, RemakeShotPatch, RemakeShotState, RemakeStoryBeat
 } from '../../shared/remake-types.ts';
-import type { AssetItem, AssetRef, CanvasEdge, CanvasNode, ModelDescriptor, ScriptShot, StoryEntity } from '../../shared/types.ts';
+import type { AssetItem, AssetRef, CanvasEdge, CanvasNode, ModelDescriptor } from '../../shared/types.ts';
 import { preferredAdaptImageModel } from '../../shared/adapt-production.ts';
 import { reportPortraitFailure } from './portrait-error.ts';
 import { emitEvent } from '../events.ts';
@@ -391,7 +391,7 @@ export class RemakeService {
       ]);
       // AtlasCloud also advertises its offline catalog without an API key.
       const unavailable = new Set(providers?.filter(p => !p.enabled ||
-        (['atlascloud', 'wavespeed', 'fal'].includes(p.kind) && !p.hasApiKey)).map(p => p.id));
+        (['atlascloud', 'wavespeed', 'fal', 'lingke'].includes(p.kind) && !p.hasApiKey)).map(p => p.id));
       return models.filter(m => !unavailable.has(m.providerId) && (!m.modality || m.modality === modality) &&
         (modality !== 'audio' || !/music|sfx|sound.effects|transcri|speech.to.text/i.test([m.id, ...(m.categories ?? [])].join(' '))));
     } catch { return []; }

@@ -7,10 +7,6 @@ const SettingsModal = lazyWithRetry(
   () => import('../settings/SettingsModal').then((m) => ({ default: m.SettingsModal })),
   { name: 'SettingsModal' },
 );
-const PricingModal = lazyWithRetry(
-  () => import('./PricingModal').then((m) => ({ default: m.PricingModal })),
-  { name: 'PricingModal' },
-);
 const MissingAssetsDialog = lazyWithRetry(
   () => import('./MissingAssetsDialog').then((m) => ({ default: m.MissingAssetsDialog })),
   { name: 'MissingAssetsDialog' },
@@ -73,7 +69,6 @@ export function LazyModalHost() {
       }}
     >
       {modal.kind === 'settings' && <SettingsModal initialSection={modal.section} />}
-      {modal.kind === 'pricing' && <PricingModal triggerHookId={modal.hookId} />}
       {modal.kind === 'missing-assets' && <MissingAssetsDialog items={modal.items} onClose={closeModal} />}
       {modal.kind === 'export' && <ExportModal initialTab={modal.tab} />}
       {modal.kind === 'shortcuts' && <ShortcutsModal />}

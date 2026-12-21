@@ -1,4 +1,3 @@
-import { BRAND } from '../../shared/brand.ts';
 import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
@@ -32,7 +31,6 @@ async function offlineStudio(page, theme) {
     '/projects/film/canvases/scene': { canvas },
     '/projects/film/agent/sessions': { sessions: [] },
     '/jobs': { jobs: [] },
-    '/github-stars': { repository: BRAND.repositorySlug, stars: 12345, fetchedAt: date },
     '/providers': { providers: [] },
     '/models': { models: [], warnings: [] },
     '/templates': { templates: [] },
@@ -78,7 +76,8 @@ for (const [name, path, selector, theme] of [
     if (name === 'home') {
       // The launcher loads in its own Suspense boundary after the home cards.
       await expect(page.getByTestId('voice-companion-hud').locator('.otv-sk-mini-orb')).toBeVisible();
-      await expect(page.getByTestId('github-stars-link')).toHaveText('12.3K');
+      await expect(page.getByTestId('github-stars-link')).toHaveCount(0);
+      await expect(page.getByTestId('community-chat')).toHaveCount(0);
       await expect(page.locator('.otv-featured-cover img').first()).toBeVisible();
     }
     if (name === 'home' || name === 'projects') {

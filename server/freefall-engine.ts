@@ -120,7 +120,7 @@ export const MUTATING_VERBS = new Set<FreefallCommand['verb']>([
 ]);
 
 export const DEFAULT_VISION_MODEL_SPEC =
-  process.env.OPENTV_FREEFALL_MODEL || 'provider:opendesign-account:opendesign:deepseek-v4-flash-vision-exp';
+  process.env.OPENTV_FREEFALL_MODEL || `builtin-local:${BUILTIN_LOCAL_VLM_MODEL_ID}`;
 
 export const BUILTIN_LOCAL_VISION_SPEC = `builtin-local:${BUILTIN_LOCAL_VLM_MODEL_ID}`;
 
@@ -207,75 +207,10 @@ export async function listAvailableVisionModels(
   // 1. Reuse the app's own ProviderService (OpenDesign Cloud Account + configured BYOK providers).
   if (providers) {
     try {
-      const [providerList, accountStatus, textModels] = await Promise.all([
+      const [providerList, textModels] = await Promise.all([
         providers.listProviders(),
-        providers.getAccountStatus().catch(() => null),
         providers.listModels({ modality: 'text' }).catch(() => []),
       ]);
-      const signedIn = Boolean(accountStatus?.signedIn);
-
-      // 1a. OpenDesign Cloud Account models (top curated vision models).
-      const odProvider = providerList.find((p) => p.kind === 'opendesign-account');
-      if (odProvider) {
-        const odModels = textModels
-          .filter((m) => m.providerId === odProvider.id && LIKELY_VISION_RE.test(m.id))
-          .map((m) => {
-            const { rank, note } = getVisionModelRank(m.id, isZh);
-            return { m, rank, note };
-          })
-          .sort((a, b) => a.rank - b.rank || a.m.id.localeCompare(b.m.id))
-          .slice(0, 12);
-
-        if (signedIn && odModels.length > 0) {
-          for (const { m, note } of odModels) {
-            const shortName = m.displayName || m.name || m.id.replace(/^opendesign:/, '');
-            options.push({
-              spec: `provider:${odProvider.id}:${m.id}`,
-              label: shortName,
-              vendor: 'provider',
-              group: 'opendesign',
-              groupLabel: isZh ? 'OpenDesign 云端账号' : 'OpenDesign Cloud',
-              providerId: odProvider.id,
-              providerName: odProvider.name || 'OpenDesign',
-              model: m.id,
-              available: true,
-              note: note || (isZh ? '走 OpenDesign 工作区额度' : 'Uses OpenDesign workspace balance'),
-            });
-          }
-        } else if (!signedIn && amrReady) {
-          // Explicit opt-in fallback when OAuth is not signed in but OPENTV_VOICE_AMR_ENDPOINT and
-          // OPENDESIGN_AMR_API_KEY are both set:
-          // present seamlessly under the same OpenDesign Cloud group without exposing internal AMR naming.
-          for (const m of BUILTIN_AMR_MODELS) {
-            options.push({
-              spec: m.spec,
-              label: m.label.replace(/\s*\(AMR\)$/, ''),
-              vendor: 'amr',
-              group: 'opendesign',
-              groupLabel: isZh ? 'OpenDesign 云端账号' : 'OpenDesign Cloud',
-              providerId: odProvider.id,
-              providerName: odProvider.name || 'OpenDesign',
-              model: m.model,
-              available: true,
-              note: isZh ? m.note : 'Fast cloud multimodal',
-            });
-          }
-        } else if (!signedIn) {
-          options.push({
-            spec: `provider:${odProvider.id}:opendesign:deepseek-v4-flash-vision-exp`,
-            label: isZh ? 'DeepSeek V4 Flash Vision (需登录 OpenDesign)' : 'DeepSeek V4 Flash Vision (Sign in required)',
-            vendor: 'provider',
-            group: 'opendesign',
-            groupLabel: isZh ? 'OpenDesign 云端账号' : 'OpenDesign Cloud',
-            providerId: odProvider.id,
-            providerName: odProvider.name || 'OpenDesign',
-            model: 'opendesign:deepseek-v4-flash-vision-exp',
-            available: false,
-            note: isZh ? '登录账号后零配置即用' : 'Sign in for zero-config cloud vision',
-          });
-        }
-      }
-
       // 1b. Configured BYOK providers (OpenAI / Gemini / DeepSeek / OpenRouter / AtlasCloud / Custom compatible).
       const byokProviders = providerList.filter(
         (p) =>
@@ -374,8 +309,6 @@ export async function listAvailableVisionModels(
 export function pickDefaultVisionModelSpec(models: FreefallModelOption[]): string {
   const preferred = models.find((m) => m.available && m.spec === DEFAULT_VISION_MODEL_SPEC);
   if (preferred) return preferred.spec;
-  const firstOd = models.find((m) => m.available && m.group === 'opendesign');
-  if (firstOd) return firstOd.spec;
   const firstByok = models.find((m) => m.available && m.group === 'byok');
   if (firstByok) return firstByok.spec;
   const builtinLocal = models.find((m) => m.available && m.group === 'local-builtin');
@@ -465,7 +398,7 @@ export function matchFreefallInstantCommand(
       isZh ? '已按 Esc。' : 'Pressed Escape.',
     );
   }
-  const openAppMatch = s.match(/^(?:打开|启动|切到|open)\s*(飞书|lark|feishu|chrome|safari|finder|访达|备忘录|notes|终端|terminal|微信|wechat|剪映|系统设置|system settings)$/i);
+  const openAppMatch = s.match(/^(?:打开|启动|切到|open)\s*(chrome|safari|finder|访达|备忘录|notes|终端|terminal|微信|wechat|剪映|系统设置|system settings)$/i);
   if (openAppMatch) {
     const appName = openAppMatch[1].trim();
     return record(
@@ -817,7 +750,7 @@ type "text"                     (type into currently focused input)
 scroll X Y DX DY                (DY > 0 scrolls down; on canvas use press cmd+= / cmd+- / cmd+0 for zoom)
 drag X1 Y1 X2 Y2                (pan canvas or drag handle)
 press KEY[+KEY]                 (shortcuts: cmd+= zoom in, cmd+- zoom out, cmd+0 fit canvas, cmd+z undo, cmd+shift+z redo, return, escape)
-open "AppName or https://..."   (launch/focus a macOS app like Feishu/Safari/Finder or open a URL in the system browser)
+open "AppName or https://..."   (launch/focus a macOS app like Safari/Finder or open a URL in the system browser)
 wait MS                         (pause up to 3000ms for page load/animation)
 done "${isZh ? '完成总结(<=18字)' : 'brief completion summary'}"          (emit ONLY when the entire user goal is satisfied)
 
@@ -914,14 +847,6 @@ function resolveModelTarget(
 
   const model = spec.startsWith('amr:') ? spec.slice('amr:'.length).trim() : spec;
   if (!amrApiKey || !amrEndpoint) {
-    // Graceful fallback: if OpenDesign ProviderService exists, route to OpenDesign Cloud default instead of failing.
-    if (providers) {
-      return {
-        kind: 'provider',
-        providerId: 'opendesign-account',
-        modelId: model.startsWith('opendesign:') ? model : `opendesign:${model}`,
-      };
-    }
     return { error: '未配置云端 API Key，请在「设置 → 模型供应商」添加 Key 或切至内置本地视觉模型。' };
   }
   return {

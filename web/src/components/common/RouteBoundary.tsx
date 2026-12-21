@@ -1,3 +1,4 @@
+import { BRAND } from '@shared/brand';
 import React, { Component, Fragment, Suspense, type ErrorInfo, type ReactNode } from 'react';
 import RiAlertLine from 'open-design-ui/icons/alert-line';
 import RiCloseLine from 'open-design-ui/icons/close-line';
@@ -154,7 +155,7 @@ export class RouteErrorBoundary extends Component<RouteErrorBoundaryProps, Route
   componentDidCatch(error: Error, info: ErrorInfo): void {
     resetFailedLazyModuleForError(error);
     recordClientDiagnosticError({ kind: 'route_boundary', error });
-    console.error('[OpenTV RouteErrorBoundary]', error, info.componentStack);
+    console.error(`[${BRAND.displayName} RouteErrorBoundary]`, error, info.componentStack);
   }
 
   componentDidUpdate(prevProps: RouteErrorBoundaryProps, prevState: RouteErrorBoundaryState): void {

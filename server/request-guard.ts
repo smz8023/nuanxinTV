@@ -24,7 +24,7 @@ export function loopbackPort(host: string) {
   return port > 0 && port <= 65535 ? port : undefined;
 }
 
-function httpOrigin(value: string): string | undefined {
+export function httpOrigin(value: string): string | undefined {
   // Check the raw authority too, before URL parsing can discard dot segments.
   if (!/^https?:\/\/[^\s,/@?#\\]+$/i.test(value)) return;
   const parsed = URL.parse(value);

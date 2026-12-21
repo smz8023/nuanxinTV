@@ -19,7 +19,7 @@ export function useProductionModels() {
     const enabled = models.filter(m => {
       if (m.providerKind === 'opendesign-account') return signedIn !== false;
       const p = providers.find(p => p.id === m.providerId);
-      return p?.enabled && (!['atlascloud', 'wavespeed', 'fal'].includes(p.kind) || p.hasApiKey);
+      return p?.enabled && (!['atlascloud', 'wavespeed', 'fal', 'lingke'].includes(p.kind) || p.hasApiKey);
     });
     const catalog = adaptationModels(enabled);
     // The legacy catalog only contains models that can take reference frames.
@@ -48,9 +48,8 @@ export function productionDefaults(list: Catalog, recommendation?: string): Adap
 }
 
 export function modelOption(m: ModelDescriptor) {
-  const price = m.priceLabel && !['OpenDesign Cloud', 'TBD'].includes(m.priceLabel) ? m.priceLabel : '价格未知';
   const duration = m.modality === 'video' && durationLabel(shootingDurations(m));
-  const label = [m.displayName, requiresDirect(m) && '仅文生视频', duration, m.modality === 'video' && m.supportsAudioOutput && '支持原声', price]
+  const label = [m.displayName, requiresDirect(m) && '仅文生视频', duration, m.modality === 'video' && m.supportsAudioOutput && '支持原声']
     .filter(Boolean).join(' · ');
   return { value: m.id, shortLabel: m.displayName, label };
 }

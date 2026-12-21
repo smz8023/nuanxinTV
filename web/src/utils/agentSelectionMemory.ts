@@ -1,3 +1,4 @@
+import { privateKey } from '../platform/studioSpace.ts';
 import { normalizeAgentId } from '@shared/agent-selection';
 
 export interface RememberedAgentSelection {
@@ -6,7 +7,7 @@ export interface RememberedAgentSelection {
   reasoning?: string;
 }
 
-const LAST_AGENT_SELECTION_KEY = 'opentv.agent.lastSelection.v1';
+const LAST_AGENT_SELECTION_KEY = privateKey('opentv.agent.lastSelection.v1');
 
 export function normalizeRememberedSelection(raw: unknown): RememberedAgentSelection | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;

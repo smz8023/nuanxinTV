@@ -1,8 +1,13 @@
+import { requiresCompatibleKey } from '../../../shared/compatible-provider.ts';
+import { privateKey } from '../platform/studioSpace.ts';
+import { LINGKE_MODEL_PREFIX } from '../../../shared/lingke.ts';
+import { buildLocalCodingAgentModels } from '../../../shared/local-agent-models.ts';
 import { agentProviderModelId } from '../../../shared/agent-model-id.ts';
 import { DEFAULT_MODEL_BY_MODALITY } from '../../../shared/model-presets.ts';
 import { canonicalizeImageMode, canonicalizeVideoMode, isModelAvailable, selectMediaModel } from '../../../shared/model-capabilities.ts';
 import type { ModelCatalog } from '@opendesignai/contracts';
 import type { ModelDescriptor, ModelModality, ProviderConfig, UserSettingsConfig } from '../../../shared/types.ts';
+import type { LocalAgentInfo } from '../../../shared/types.ts';
 
 type ModelRef = Pick<ModelDescriptor, 'id' | 'providerId'>;
 type Defaults = UserSettingsConfig['defaultModels'];
@@ -22,7 +27,7 @@ export function nodeModelId(kind: ModelModality, bound: string | undefined, defa
 // Settings v1 stores a single wire id per modality. Remember its provider
 // separately and ignore the pin if another client changes the wire id.
 const pins = new Map<ModelModality, ModelRef>();
-const storageKey = (kind: ModelModality) => `od.opentv.v1.defaultModel.${kind}`;
+const storageKey = (kind: ModelModality) => privateKey(`od.opentv.v1.defaultModel.${kind}`);
 
 export function rememberProvider(model: ModelDescriptor) {
   const pin = { id: model.id, providerId: model.providerId };
@@ -66,7 +71,11 @@ function matchesDefaultModality(model: ModelDescriptor): boolean {
   return model.modality === 'image' || ![model.id, model.name, model.displayName].some(name => imageFamily.test(name));
 }
 
-export function defaultModelChoices(models: ModelDescriptor[], providers?: ProviderConfig[]) {
+export function defaultModelChoices(
+  models: ModelDescriptor[],
+  providers?: ProviderConfig[],
+  localAgents: readonly LocalAgentInfo[] = [],
+) {
   const choices: Record<ModelModality, ModelDescriptor[]> = { text: [], image: [], video: [], audio: [] };
   // Standalone starts with unannotated AtlasCloud presets before /models
   // returns. Mounted catalogs own their credentials and availability.
@@ -76,6 +85,7 @@ export function defaultModelChoices(models: ModelDescriptor[], providers?: Provi
       !providers.some(p => p.id === model.providerId && p.enabled && p.hasApiKey);
     choices[model.modality].push(keyless ? { ...model, available: false } : model);
   }
+  choices.text.push(...buildLocalCodingAgentModels(localAgents));
   for (const list of Object.values(choices)) {
     list.sort((a, b) => Number(isModelAvailable(b)) - Number(isModelAvailable(a)));
   }
@@ -86,6 +96,10 @@ export function modelDefaults(models: ModelDescriptor[], preferred: Defaults): M
   const defaults: Record<string, string> = {};
   for (const kind of ['text', 'image', 'video', 'audio'] as const) {
     const id = preferred?.[kind];
+    if ((kind === 'video' || kind === 'audio') && id?.startsWith(LINGKE_MODEL_PREFIX)) {
+      defaults[kind] = modelKey({ providerId: 'lingke', id });
+      continue;
+    }
     const key = pinnedKey(kind, id);
     const candidates = models.filter((m) => m.modality === kind);
     const matches = candidates.filter((m) => key ? modelKey(m) === key : m.id === id);
@@ -127,6 +141,22 @@ export function selectTextModels(
     const name = providers.find(p => p.id === m.providerId)?.name ?? m.providerId;
     return { ...m, id: agentProviderModelId(m.providerId, m.id), displayName: m.displayName + ' · ' + name };
   }) : scoped;
+  // A conversation has its own explicit choice, independent of canvas defaults.
+  // A bare model name cannot identify which configured endpoint should receive it.
+  if (options.agentSession && !options.hostDefaults) {
+    const configured = rows.filter(m => isModelAvailable(m) && (
+      m.providerKind === 'opendesign-account' ? signedIn :
+      providers.some(p => p.enabled && p.id === m.providerId &&
+        ((p.kind === 'openai-compatible' && (p.hasApiKey || (p.baseUrl && !requiresCompatibleKey(p.id, p.baseUrl)))) ||
+         (p.kind === 'atlascloud' && p.hasApiKey)))
+    ));
+    const requested = selected === 'default' ? '' : selected;
+    const match = configured.find(m => m.id === requested);
+    if (requested && !match && !choice) {
+      return { textModels: configured, selectedKey: '', selectedModelId: '', unavailable: true };
+    }
+    return agentSelection(configured, choice, match?.id ?? '');
+  }
   const pinned = rawPin && scoped.findIndex(m => modelKey(m) === rawPin);
   const pin = typeof pinned === 'number' && pinned >= 0 ? modelKey(rows[pinned]) : rawPin;
   const usable = rows.filter(isModelAvailable);

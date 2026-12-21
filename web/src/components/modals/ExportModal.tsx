@@ -3,11 +3,9 @@ import { use, useEffect, useId, useRef, useState } from 'react';
 import { BRAND } from '@shared/brand';
 import RiArrowLeftSLine from 'open-design-ui/icons/arrow-left-s-line';
 import RiArrowRightSLine from 'open-design-ui/icons/arrow-right-s-line';
-import RiArrowRightUpLine from 'open-design-ui/icons/arrow-right-up-line';
 import RiCloseLine from 'open-design-ui/icons/close-line';
 import RiDownload2Line from 'open-design-ui/icons/download-2-line';
 import RiFilmLine from 'open-design-ui/icons/film-line';
-import RiSparkling2Line from 'open-design-ui/icons/sparkling-2-line';
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from 'open-design-ui/popover';
 import { Dialog } from '@base-ui/react/dialog';
 import { Button, buttonClasses, buttonSizes } from 'open-design-ui/button';
@@ -16,11 +14,9 @@ import { Tabs, TabsIndicator, TabsList, TabsTrigger } from 'open-design-ui/tabs'
 import type { AssetItem, AssetRef, ProjectArchiveMode } from '@shared/types';
 import { PortalContainer } from '../../productRoot';
 import { api } from '../../api/client';
-import { canOpenExport, planLabel, useCanvasSaveStatus, useAppStore, type ExportModalTab } from '../../store/useAppStore';
+import { canOpenExport, useCanvasSaveStatus, useAppStore, type ExportModalTab } from '../../store/useAppStore';
 import { useI18n } from '../../store/useI18n';
 import { displayNodeLabel } from '../../utils/nodeVisuals';
-import { isPaidMultimodalPlan } from '../../utils/monetization';
-import { AttributedOutboundLink } from '../common/AttributedOutboundLink';
 import { ProjectDownload } from '../ProjectDownload';
 import { SelectDropdown } from '../common/SelectDropdown';
 import { LazyStyle } from '../common/LazyStyle';
@@ -59,7 +55,6 @@ export function ExportModal({ initialTab = 'video' }: { initialTab?: ExportModal
   const canvas = useAppStore(s => s.getActiveCanvas());
   const projectAssets = useAppStore(s => s.projectAssets);
   const refreshProjectAssets = useAppStore(s => s.refreshProjectAssets);
-  const plan = useAppStore(planLabel);
   const stitchCanvas = useAppStore(s => s.stitchCanvas);
   const saveStatus = useCanvasSaveStatus();
   const projectSync = useAppStore(s => s.syncState);
@@ -82,40 +77,11 @@ export function ExportModal({ initialTab = 'video' }: { initialTab?: ExportModal
   const chatHintId = useId();
   const modeGroup = useId();
   const chatLabel = zh ? '分享 Agent 对话记录' : 'Share Agent chat history';
-  const [upgradeDismissed, setUpgradeDismissed] = useState(() => {
-    try {
-      return localStorage.getItem('opentv.firstExportUpgradeDismissed') === '1';
-    } catch {
-      return false;
-    }
-  });
-  const [upgradeEntryId, setUpgradeEntryId] = useState<string>(() => createTrackingEntryId());
   const [modalViewKey] = useState<string>(() => `export_modal:${initialTab}:${createTrackingEntryId()}`);
-  const [upgradeViewKey] = useState<string>(() => `export_upgrade:${upgradeEntryId}`);
-  const showFirstExportUpgrade =
-    useAppStore(s => s.runtimeConfig.featureFlags.pricingPageEnabled) && Boolean(result) && !upgradeDismissed && !isPaidMultimodalPlan(plan);
   useElementViewed(Boolean(project), modalViewKey, 'export_modal', 'modal', {
     option_value: initialTab,
     ...(project?.id ? { work_id: project.id } : {}),
   });
-  useElementViewed(Boolean(project) && showFirstExportUpgrade, upgradeViewKey, 'export_modal', 'upgrade_banner', {
-    hook_id: 'export_first_upgrade',
-    entry_id: upgradeEntryId,
-    ...(project?.id ? { work_id: project.id } : {}),
-  });
-  const dismissFirstExportUpgrade = () => {
-    trackUiClick('export_modal', 'dismiss_upgrade', {
-      hook_id: 'export_first_upgrade',
-      entry_id: upgradeEntryId,
-      ...(project?.id ? { work_id: project.id } : {}),
-    });
-    setUpgradeDismissed(true);
-    try {
-      localStorage.setItem('opentv.firstExportUpgradeDismissed', '1');
-    } catch {
-      // ignore storage errors
-    }
-  };
   const closeWithTracking = () => {
     trackUiClick('export_modal', 'dismiss', {
       option_value: tab,
@@ -167,7 +133,6 @@ export function ExportModal({ initialTab = 'video' }: { initialTab?: ExportModal
   ];
   const canvasCount = project.canvases?.length ?? (canvas ? 1 : 0);
   const bundleStem = fileStem(project.name) || project.id;
-  const bundleFilename = `${bundleStem}.opendesign-tv.zip`;
 
   const handleExport = async () => {
     if (busy || blocked) return;
@@ -283,55 +248,6 @@ export function ExportModal({ initialTab = 'video' }: { initialTab?: ExportModal
                             ? (zh ? '重新下载' : 'Download again')
                             : (zh ? '下载 MP4' : 'Download MP4')}
                         </a>
-                        {showFirstExportUpgrade && (
-                          <div
-                            className="otv-card otv-card-pad"
-                            style={{
-                              marginTop: 'var(--od-space-10)',
-                              background: 'var(--otv-grad-banner)',
-                              borderColor: 'var(--otv-accent)',
-                              gap: 'var(--od-space-8)',
-                            }}
-                            data-testid="export-first-upgrade-card"
-                          >
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--od-space-6)' }}>
-                              <RiSparkling2Line size={14} style={{ color: 'var(--otv-cyan)', flexShrink: 0 }} aria-hidden="true" />
-                              <strong style={{ fontSize: 'var(--od-text-sm)' }}>
-                                {zh ? '本地导出免费' : 'Local export is free'}
-                              </strong>
-                            </div>
-                            <span className="otv-muted" style={{ fontSize: 'var(--od-text-xs)' }}>
-                              {zh
-                                ? 'Plus 支持免密钥生成图片、视频和音频，可同时运行更多任务。'
-                                : 'Plus lets you generate images, video and audio without API keys and run more tasks at once.'}
-                            </span>
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--od-space-6)' }}>
-                              <AttributedOutboundLink
-                                targetKind="billing_plan"
-                                hookId="export_first_upgrade"
-                                entryId={upgradeEntryId}
-                                onEntryIdRotated={setUpgradeEntryId}
-                                workId={project.id}
-                                area="export_modal"
-                                element="export_first_upgrade"
-                                recommendedPlan="plus"
-                                variant="primary"
-                                size="sm"
-                                icon={<RiArrowRightUpLine size={12} aria-hidden="true" />}
-                              >
-                                <span>{zh ? '升级 Plus' : 'Upgrade to Plus'}</span>
-                              </AttributedOutboundLink>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={dismissFirstExportUpgrade}
-                              >
-                                <span>{zh ? '不再提示' : 'Dismiss'}</span>
-                              </Button>
-                            </div>
-                          </div>
-                        )}
                       </>
                     ) : (
                       <>
@@ -546,8 +462,8 @@ export function ExportModal({ initialTab = 'video' }: { initialTab?: ExportModal
             </>
           ) : (
             <>
-              <span className="otv-muted otv-export-bundle-filename" title={bundleFilename}>
-                {bundleFilename}
+              <span className="otv-muted otv-export-bundle-filename" title={bundleStem}>
+                {bundleStem}
               </span>
               <Button type="button" variant="secondary" size="sm" onClick={closeWithTracking}>
                 {bundleJob ? t.exportTask.background : t.app.cancel}

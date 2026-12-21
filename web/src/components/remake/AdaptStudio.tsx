@@ -1,3 +1,4 @@
+import { privateKey } from '../../platform/studioSpace.ts';
 import {
   useEffect,
   useId,
@@ -74,7 +75,6 @@ import { directVideoNotice, reviewNotice } from './film-review';
 import {
   fitsScene, modelOption, ProductionSettings, productionDefaults, requiresDirect, ScriptVideoModel, useProductionModels,
 } from './ProductionSettings';
-
 type WorkspaceStep = 1 | 2 | 3;
 /** Where opening a source lands: its breakdown page, the open adaptation's furthest step, or by run count. */
 type Landing = 'source' | 'latest' | 'auto';
@@ -91,7 +91,7 @@ const POSTER_STILLS = [
   { name: 'mecha-wasteland', focus: '50%' },
 ];
 
-const ACTIVE_SESSION_KEY = 'opentv_adapt_active_id';
+const ACTIVE_SESSION_KEY = privateKey('opentv_adapt_active_id');
 const HASH_MAX_BYTES = 150 * 1024 * 1024;
 const LOOKUP_DEBOUNCE_MS = 450;
 
@@ -2470,7 +2470,7 @@ export function AdaptStudio() {
               <ScriptVideoModel models={catalog.videoModel} value={scriptModelId}
                 defaultId={defaultId} busy={drafting} onChange={setScriptModelId} />
               <span className="adp-note">
-                {!scriptVideo ? (catalog.videoModel.length ? '所选模型不可用，请重新选择' : '请先登录或在设置中启用视频模型') :
+                {!scriptVideo ? (catalog.videoModel.length ? '所选模型不可用，请重新选择' : '请在设置中启用视频模型') :
                   editedPortraitRisk(scriptVideo, liveAction, requiresDirect(scriptVideo)) ? t.editedPortraitFixed :
                   scriptModelId ? '全剧使用所选模型，按其支持的时长分镜' :
                     '推荐 ' + scriptVideo.displayName + '，全剧使用同一视频模型'}

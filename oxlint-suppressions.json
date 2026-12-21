@@ -498,12 +498,6 @@
     }
   },
   "scripts/build-brand-assets.mjs": {
-    "od/no-cjk-literal": {
-      "count": 9
-    },
-    "od/no-locale-branch": {
-      "count": 10
-    },
     "od/no-process-env": {
       "count": 1
     }
@@ -923,11 +917,6 @@
     },
     "od/no-swallowed-catch": {
       "count": 5
-    }
-  },
-  "server/github-stars.ts": {
-    "od/no-process-env": {
-      "count": 1
     }
   },
   "server/index.ts": {
@@ -3956,20 +3945,6 @@
     },
     "od/no-locale-branch": {
       "count": 61
-    }
-  },
-  "web/src/utils/githubRepository.ts": {
-    "od/no-api-path-literal": {
-      "count": 1
-    },
-    "od/no-raw-fetch": {
-      "count": 2
-    },
-    "od/no-raw-storage": {
-      "count": 2
-    },
-    "od/no-swallowed-catch": {
-      "count": 2
     }
   },
   "web/src/utils/importFilesToCanvas.ts": {

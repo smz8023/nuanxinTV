@@ -6,7 +6,7 @@
   "mcpServers": "./.mcp.json",
   "requires_local_executor": true,
   "interface": {
-    "displayName": "OpenTV",
+    "displayName": "暖心TV",
     "shortDescription": "Build short dramas, motion comics, and AI video workflows on an infinite canvas",
     "logo": "./docs/assets/readme/opentv-logo.svg",
     "logoDark": "./docs/assets/readme/opentv-logo.svg"

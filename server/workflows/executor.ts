@@ -220,6 +220,7 @@ export interface ProviderGatewayLike extends AudioModelSource {
     providerId?: string;
     prompt?: string;
     text?: string;
+    audioInputs?: Array<string | Buffer>;
     voiceId?: string;
     mode?: string;
     audioTrackKind?: 'voiceover' | 'bgm' | 'sfx';
@@ -3042,6 +3043,7 @@ export class WorkflowExecutor {
           ...mediaRoute,
           text: textOrPrompt,
           prompt: textOrPrompt,
+          audioInputs: inputs?.upstream.audioTracks.map(track => track.path),
           voiceId: effectiveVoiceId,
           mode: effectiveNode.data.mode || audioMode,
           audioTrackKind: effectiveNode.data.audioTrackKind,

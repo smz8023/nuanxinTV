@@ -1,4 +1,5 @@
-export const AGENT_WIDTH_STORAGE_KEY = 'opentv.workspace.agentWidth.v1';
+import { privateKey } from '../platform/studioSpace.ts';
+export const AGENT_WIDTH_STORAGE_KEY = privateKey('opentv.workspace.agentWidth.v1');
 export const DEFAULT_AGENT_WIDTH = 336;
 export const MIN_AGENT_WIDTH = 280;
 export const MAX_AGENT_WIDTH = 720;

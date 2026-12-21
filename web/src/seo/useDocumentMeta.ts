@@ -70,14 +70,14 @@ export function useDocumentMeta(): void {
           ? `${activeProject.name} · 无限画布工作台 — ${BRAND.displayName}`
           : `${activeProject.name} · Infinite Canvas — ${BRAND.displayName}`;
         description = isZh
-          ? `正在 ${BRAND.displayName} 无限画布编排《${activeProject.name}》：结合 GPT 6.3 Astra / Codex / Antigravity 与 1/10 成本多模态模型制作短剧与漫剧。`
-          : `Orchestrating ${activeProject.name} on ${BRAND.displayName} Infinite Canvas with reasoning agents and 1/10-cost multimodal video models.`;
+          ? `正在 ${BRAND.displayName} 无限画布编排《${activeProject.name}》：结合 GPT 6.3 Astra / Codex / Antigravity 与 多模态模型制作短剧与漫剧。`
+          : `Orchestrating ${activeProject.name} on ${BRAND.displayName} Infinite Canvas with reasoning agents and multimodal video models.`;
       }
     } else if (route === 'settings') {
       title = isZh ? `设置中心 · ${BRAND.displayName} 无限画布视频工作站` : `Settings · ${BRAND.displayName} AI Video Studio`;
       description = isZh
-        ? `在 ${BRAND.displayName} 设置中心配置 OpenDesign 云端账号、AtlasCloud / Fal / WaveSpeed 等多模态供应商、本地 Codex / Antigravity / Claude Code Agent 与 MCP 连接。`
-        : `Configure OpenDesign Cloud sign-in, BYOK multimodal providers (AtlasCloud, Fal, WaveSpeed), local Agents (Codex, Antigravity, Claude Code), and MCP tools in ${BRAND.displayName}.`;
+        ? `在 ${BRAND.displayName} 设置中心配置 MiniMax H3、AtlasCloud / Fal / WaveSpeed 等多模态供应商、本地 Codex / Antigravity / Claude Code Agent 与 MCP 连接。`
+        : `Configure MiniMax H3, BYOK multimodal providers (AtlasCloud, Fal, WaveSpeed), local Agents (Codex, Antigravity, Claude Code), and MCP tools in ${BRAND.displayName}.`;
     } else {
       const tabTitlesZh: Record<string, string> = {
         home: `${BRAND.displayName} — 开源 AI 短剧、漫剧与无限画布视频工作站 | Open-Source Alternative to Higgsfield & LibTV`,
@@ -85,7 +85,7 @@ export function useDocumentMeta(): void {
         assets: `生成历史与素材库 · ${BRAND.displayName} 无限画布视频工作站`,
         mcp: `Headless MCP 工具与外部 Agent 接入 · ${BRAND.displayName}`,
         plugins: `插件扩展与内置创作技能 · ${BRAND.displayName}`,
-        usage: `积分、消耗与 1/10 成本对比统计 · ${BRAND.displayName}`,
+        usage: `积分、消耗与 对比统计 · ${BRAND.displayName}`,
         academy: `短剧与漫剧实战学院 · ${BRAND.displayName}`,
         featured: `全部模板 · ${BRAND.displayName}`,
         challenge: `创作者挑战赛与榜单 · ${BRAND.displayName}`,
@@ -97,7 +97,7 @@ export function useDocumentMeta(): void {
         assets: `Assets & Generation History · ${BRAND.displayName} AI Video Studio`,
         mcp: `Headless MCP Tools & Local Agent Hub · ${BRAND.displayName}`,
         plugins: `Plugins, Importers & Built-In Director Skills · ${BRAND.displayName}`,
-        usage: `Usage, Cost & 1/10-Cost Savings Analytics · ${BRAND.displayName}`,
+        usage: `Usage, Cost & Savings Analytics · ${BRAND.displayName}`,
         academy: `Short Drama & Motion Comic Academy · ${BRAND.displayName}`,
         featured: `All templates · ${BRAND.displayName}`,
         challenge: `Creator Arena & Challenges · ${BRAND.displayName}`,
@@ -106,13 +106,13 @@ export function useDocumentMeta(): void {
       const titles = isZh ? tabTitlesZh : tabTitlesEn;
       title = homeTab === 'pricing' ? `${pricingLabels[locale]} · ${BRAND.displayName}` : titles[homeTab] ?? titles.home;
       description = isZh
-        ? `${BRAND.displayName}（${BRAND_HOST}）是 Higgsfield 与 LibTV 的开源替代方案与无限画布 AI 视频工作站。结合 GPT 6.3 Astra、Codex、Antigravity 与 MiniMax H3、HappyWan、MAGI-2 等 1/10 成本多模态模型，一站式打造 AI 短剧与漫剧。`
-        : `${BRAND.displayName} (${BRAND_HOST}) is an open-source alternative to Higgsfield & LibTV — an infinite-canvas AI video studio pairing GPT 6.3 Astra, Codex & Antigravity with 1/10-cost video models (MiniMax H3, HappyWan, MAGI-2) for short dramas & motion comics.`;
+        ? `${BRAND.displayName}（${BRAND_HOST}）是 Higgsfield 与 LibTV 的开源替代方案与无限画布 AI 视频工作站。结合 GPT 6.3 Astra、Codex、Antigravity 与 MiniMax H3、HappyWan、MAGI-2 等 多模态模型，一站式打造 AI 短剧与漫剧。`
+        : `${BRAND.displayName} (${BRAND_HOST}) is an open-source alternative to Higgsfield & LibTV — an infinite-canvas AI video studio pairing GPT 6.3 Astra, Codex & Antigravity with video models (MiniMax H3, HappyWan, MAGI-2) for short dramas & motion comics.`;
     }
 
     const keywords = isZh
-      ? `${BRAND_KEYWORDS}, AI视频创作, AI短剧, AI漫剧, 无限画布, Higgsfield替代, LibTV替代, Higgsfield alternative, LibTV alternative, OpenDesign, GPT 6.3 Astra, MiniMax H3, HappyWan, MAGI-2, Nano Banana 3, MCP, Codex, Antigravity, Claude Code`
-      : `${BRAND_KEYWORDS}, AI video studio, AI short drama, motion comic, infinite canvas, open-source Higgsfield alternative, open-source LibTV alternative, OpenDesign, GPT 6.3 Astra, MiniMax H3, HappyWan, MAGI-2, Nano Banana 3, MCP, Codex, Antigravity`;
+      ? `${BRAND_KEYWORDS}, AI视频创作, AI短剧, AI漫剧, 无限画布, Higgsfield替代, LibTV替代, Higgsfield alternative, LibTV alternative, GPT 6.3 Astra, MiniMax H3, HappyWan, MAGI-2, Nano Banana 3, MCP, Codex, Antigravity, Claude Code`
+      : `${BRAND_KEYWORDS}, AI video studio, AI short drama, motion comic, infinite canvas, open-source Higgsfield alternative, open-source LibTV alternative, GPT 6.3 Astra, MiniMax H3, HappyWan, MAGI-2, Nano Banana 3, MCP, Codex, Antigravity`;
 
     const origin =
       typeof window !== 'undefined' && /^https?:\/\//i.test(window.location.origin) && !window.location.hostname.startsWith('127.') && window.location.hostname !== 'localhost'
@@ -161,7 +161,7 @@ export function useDocumentMeta(): void {
       'property',
       'og:image:alt',
       isZh
-        ? `${BRAND.displayName} 无限画布 AI 短剧与漫剧工作站：多节点工作流与 1/10 成本模型展示`
+        ? `${BRAND.displayName} 无限画布 AI 短剧与漫剧工作站：多节点工作流与 模型展示`
         : `${BRAND.displayName} infinite-canvas AI short drama and motion comic production studio`,
     );
     upsertMeta('name', 'twitter:title', title);
@@ -171,7 +171,7 @@ export function useDocumentMeta(): void {
       'name',
       'twitter:image:alt',
       isZh
-        ? `${BRAND.displayName} 无限画布 AI 短剧与漫剧工作站：多节点工作流与 1/10 成本模型展示`
+        ? `${BRAND.displayName} 无限画布 AI 短剧与漫剧工作站：多节点工作流与 模型展示`
         : `${BRAND.displayName} infinite-canvas AI short drama and motion comic production studio`,
     );
 

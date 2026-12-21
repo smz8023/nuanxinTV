@@ -1,3 +1,4 @@
+import { privateKey } from '../../platform/studioSpace.ts';
 import { Fragment, use, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Combobox } from '@base-ui/react/combobox';
 import RiArrowLeftSLine from 'open-design-ui/icons/arrow-left-s-line';
@@ -39,7 +40,7 @@ export function ModelPicker({
   const input = useRef<HTMLInputElement>(null);
   const [recent, setRecent] = useState<string[]>(() => portal
     ? hostedHistory.get(portal)?.get(historyKey) ?? []
-    : readRecent(historyKey));
+    : readRecent(privateKey(historyKey)));
   const [provider, setProvider] = useState<string>();
   const [query, setQuery] = useState('');
   const term = query.trim().toLowerCase();
@@ -88,7 +89,7 @@ export function ModelPicker({
         history.set(historyKey, next);
         hostedHistory.set(portal, history);
       } else {
-        try { localStorage.setItem(historyKey, JSON.stringify(next)); } catch { /* Session only. */ }
+        try { localStorage.setItem(privateKey(historyKey), JSON.stringify(next)); } catch { /* Session only. */ }
       }
     }
     onValueChange(item.value);

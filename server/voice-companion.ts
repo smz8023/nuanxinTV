@@ -351,7 +351,7 @@ function matchSingleClauseRule(
   }
 
   // 6. Direct macOS app launch & web search shortcuts.
-  const openAppMatch = t.match(/^打开\s*(飞书|lark|chrome|谷歌浏览器|safari|访达|finder|备忘录|notes|系统设置|设置|终端|terminal|微信|wechat|剪映|导出)$/i);
+  const openAppMatch = t.match(/^打开\s*(chrome|谷歌浏览器|safari|访达|finder|备忘录|notes|系统设置|设置|终端|terminal|微信|wechat|剪映|导出)$/i);
   if (openAppMatch) {
     const rawName = openAppMatch[1];
     if (rawName === '设置') {
@@ -509,9 +509,6 @@ function matchFastRule(
 }
 
 const MACOS_APP_ALIASES: Record<string, string[]> = {
-  飞书: ['Feishu', 'Lark'],
-  feishu: ['Feishu', 'Lark'],
-  lark: ['Lark', 'Feishu'],
   chrome: ['Google Chrome'],
   谷歌浏览器: ['Google Chrome'],
   'google chrome': ['Google Chrome'],
@@ -894,7 +891,7 @@ const HIGH_PRECISION_ROUTER_SYSTEM_PROMPT = `你是 ${BRAND.displayName} 的「�
 - app.navigate: {"type":"app.navigate","target":"home|projects|canvas|remake|settings|export","label":"切页"}
 - app.openProject: {"type":"app.openProject","projectIndex":0,"projectName":"可选","projectId":"可选","label":"打开项目"}
 - ui.clickText: {"type":"ui.clickText","text":"页面可见按钮精确文字","label":"点击"}
-- os.openApp: {"type":"os.openApp","appName":"飞书|Google Chrome|Finder|Safari|Notes|Terminal|WeChat|CapCut","label":"打开应用"}
+- os.openApp: {"type":"os.openApp","appName":"Google Chrome|Finder|Safari|Notes|Terminal|WeChat|CapCut","label":"打开应用"}
 - os.openUrl: {"type":"os.openUrl","url":"https://...","label":"打开网页"}
 
 核心约束：
@@ -1144,7 +1141,7 @@ async function planTurnWithCloudRouter(input: {
       turnComplete: true,
       waiting: false,
       consumed: input.transcript,
-      reply: '未配置云端规划服务，请先登录 OpenDesign 账号或在「设置 → 模型供应商」添加 API Key。',
+      reply: '未配置云端规划服务，请在「设置 → 模型供应商」添加 API Key。',
       actions: [],
       source: 'fallback',
     };

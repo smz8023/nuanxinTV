@@ -1,3 +1,4 @@
+import { privateKey } from '../platform/studioSpace.ts';
 import { desktopCanvasDrafts } from '../host';
 import { maxDraftBytes as maxBytes, draftRetention as retention, maxDrafts, type DraftKey } from '../../../shared/canvas-drafts.ts';
 export { draftScope, type DraftKey } from '../../../shared/canvas-drafts.ts';
@@ -116,7 +117,7 @@ let connection: Promise<IDBDatabase> | undefined;
 
 async function database() {
   return connection ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('opentv-canvas-drafts', 1);
+    const request = indexedDB.open(privateKey('opentv-canvas-drafts'), 1);
     request.onupgradeneeded = () => {
       request.result.createObjectStore('drafts').createIndex('savedAt', 'savedAt');
     };

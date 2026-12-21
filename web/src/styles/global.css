@@ -1199,7 +1199,7 @@ select optgroup {
   container-name: home-main;
 }
 
-/* Let subpages use the empty tab row while the sidebar brand stays in place. */
+/* Let home pages use the empty tab row while the sidebar brand stays in place. */
 @media (width > 720px) {
   .otv-row1[data-sidebar-only] + .otv-home-shell .otv-home-main {
     margin-top: calc(-1 * var(--otv-row-1-home-h));

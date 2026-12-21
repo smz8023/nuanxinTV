@@ -1,6 +1,6 @@
 {
   "name": "opentv",
-  "displayName": "OpenTV",
+  "displayName": "暖心TV",
   "version": "0.1.3",
   "icon": "./web/public/icon-512.png",
   "description": "Local-first, Agent-native infinite-canvas AI video, 9:16 short drama, motion comic, and 3D spatial blocking studio with headless MCP tools and FFmpeg mastering.",

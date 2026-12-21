@@ -58,7 +58,7 @@ export function compatibleImageSpec(
   const profile = features?.capabilities;
   const mode = canonicalizeImageMode(params.mode) ?? 'text-to-image';
   const required = mode === 'upscale' ? mode : count || mode === 'image-to-image' ? 'image-to-image' : 'text-to-image';
-  if (required !== 'text-to-image' && !features?.supportedModes.includes(required)) {
+  if (ark && required !== 'text-to-image' && !features?.supportedModes.includes(required)) {
     return { error: `${model} does not support image editing or upscale on this endpoint. 此渠道不支持参考编辑或高清放大。` };
   }
   if (!ark) return {};

@@ -56,7 +56,7 @@ export const LIBTV_NODE_MENU: NodeMenuItem[] = [
     labelZh: '视频',
     labelEn: 'Video',
     descZh: '首帧/首尾帧/参考图生视频 (H3 / HappyWan)',
-    descEn: 'I2V, first/last frame, ref2v ($0.015/s)',
+    descEn: 'I2V, first/last frame, ref2v',
     icon: <RiFilmLine size={16} aria-hidden="true" />,
   },
   {

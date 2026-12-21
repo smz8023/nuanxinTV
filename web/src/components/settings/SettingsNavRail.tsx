@@ -1,7 +1,8 @@
+import { studioRole } from '../../platform/studioSpace';
+import { useI18n } from '../../store/useI18n';
 import { useMemo, useRef, useState } from 'react';
 import RiArchiveStackLine from 'open-design-ui/icons/archive-stack-line';
 import RiArrowLeftLine from 'open-design-ui/icons/arrow-left-line';
-import RiBankCardLine from 'open-design-ui/icons/bank-card-line';
 import { SettingsSearch } from './SettingsSearch';
 import RiComputerLine from 'open-design-ui/icons/computer-line';
 import RiEqualizerLine from 'open-design-ui/icons/equalizer-line';
@@ -34,13 +35,6 @@ interface NavGroupDef {
 }
 
 const NAV_GROUPS: NavGroupDef[] = [
-  {
-    id: 'personal',
-    items: [
-      { id: 'account', icon: RiUserLine },
-      { id: 'usage', icon: RiBankCardLine },
-    ],
-  },
   {
     id: 'modelsConnections',
     items: [
@@ -77,6 +71,7 @@ interface SettingsNavRailProps {
 }
 
 export function SettingsNavRail({ windowsUpdates, section, onSelectSection, onClose }: SettingsNavRailProps) {
+  const copy = useI18n();
   const locale = useAppStore((s) => s.locale);
   const voiceEnabled = useAppStore(s => s.runtimeConfig.killSwitches?.openSkydive !== false);
   const t = useMemo(() => settingsNavFor(locale === 'zh-CN' ? 'zh-CN' : 'en-US', windowsUpdates),
@@ -86,7 +81,9 @@ export function SettingsNavRail({ windowsUpdates, section, onSelectSection, onCl
 
   const filteredGroups = useMemo(() => {
     const q = navSearch.trim().toLowerCase();
-    const groups = voiceEnabled ? NAV_GROUPS : NAV_GROUPS.map(group => ({
+    const groups = studioRole === 'member' ? NAV_GROUPS.map(group => ({
+      ...group, items: group.items.filter(item => !['openskydive','local','mcp','local-h3'].includes(item.id)),
+    })) : voiceEnabled ? NAV_GROUPS : NAV_GROUPS.map(group => ({
       ...group, items: group.items.filter(item => item.id !== 'openskydive'),
     }));
     if (!q) return groups;
@@ -124,6 +121,10 @@ export function SettingsNavRail({ windowsUpdates, section, onSelectSection, onCl
         <span>{t.nav.goBack}</span>
       </Button>
 
+      {studioRole && <Button type="button" variant="ghost" size="sm" icon={<RiUserLine size={14} />}
+        onClick={() => window.location.assign('/studio/account')}>
+        <span>{studioRole === 'owner' ? copy.settings.studioUsers : copy.settings.studioAccount}</span>
+      </Button>}
       <SettingsSearch
         inputRef={navSearchInputRef}
         placeholder={t.searchPlaceholder}

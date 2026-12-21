@@ -19,7 +19,7 @@ export interface RuntimeConfig {
 
 export const defaultRuntimeConfig: RuntimeConfig = {
   featureFlags: {
-    pricingPageEnabled: true,
+    pricingPageEnabled: false,
     communityContentReady: false,
     hostedSkillsCatalogEnabled: true,
   },

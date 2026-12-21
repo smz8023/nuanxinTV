@@ -1,5 +1,5 @@
 import { answerAppConfirmation, dismissUnload } from './helpers/app-confirmation.ts';
-import { BRAND, resolveGitHubRepository } from '../shared/brand.ts';
+import { BRAND } from '../shared/brand.ts';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -1197,79 +1197,6 @@ describe('OpenDesign TV History Router & SPA Fallback Tests', () => {
       assert.equal(await fill(filter), hover, `${theme}: filter and navigation hover must match`);
       assert.equal(await fill(indicator), selected, `${theme}: filter and navigation selection must match`);
     }
-  });
-
-  it('keeps GitHub stars legible and the reused tooltip clear of the announcement', async (t) => {
-    const executablePath = resolveChromeBinary();
-    if (!executablePath || !existsSync(path.join(WEB_DIST_DIR, 'index.html'))) {
-      return t.skip('Requires built web/dist and local Chrome binary');
-    }
-    const dir = await mkdtemp(path.join(os.tmpdir(), 'opentv-star-tooltip-'));
-    const handle = await createServer({
-      projectsDir: path.join(dir, 'projects'),
-      configPath: path.join(dir, 'config.json'),
-      templatesPath: path.join(dir, 'templates.json'),
-      prismCatalog: { env: 'off' },
-      webDistDir: WEB_DIST_DIR, enableWatcher: false, writeRuntimeState: false,
-    });
-    const fixture = manageOpenDesignFixture(t, dir);
-    fixture.trackStudio(handle);
-    const { url } = await handle.listen(0, '127.0.0.1');
-    const browser = await fixture.launchBrowser({ executablePath, args: ['--no-sandbox'] });
-    const page = await browser.newPage();
-    page.setDefaultTimeout(8000);
-    await page.setViewport({ width: 1280, height: 800 });
-    const repo = resolveGitHubRepository(process.env);
-    const cacheKey = repo === BRAND.repositorySlug ? 'opentv.github-stars' : `opentv.github-stars.${repo}`;
-    await page.evaluateOnNewDocument(key => {
-      localStorage.setItem('opentv.locale', 'zh-CN');
-      localStorage.setItem('opentv.theme', 'light');
-      localStorage.setItem(key, JSON.stringify({ count: 12345, at: Date.now() }));
-    }, cacheKey);
-    await page.goto(url, { waitUntil: 'domcontentloaded' });
-    const stars = '[data-testid="github-stars-link"]';
-    const tip = '.otv-icon-tooltip:popover-open';
-    await page.waitForSelector(stars, { visible: true });
-    assert.equal(await page.$eval(stars, link => link.getAttribute('href')), `https://github.com/${repo}`);
-    const colors = await page.$eval(stars, link => ({
-      primary: getComputedStyle(document.body).color,
-      count: getComputedStyle(link.querySelector('.otv-github-stars-count')!).color,
-      icon: getComputedStyle(link.querySelector('svg')!).fill,
-    }));
-    await page.hover('[data-testid="dismiss-banner"]');
-    await page.waitForSelector(tip);
-    await page.hover(stars);
-    await page.waitForSelector(tip);
-    const layout = await page.$eval(tip, (element, selector) => {
-      const link = document.querySelector(selector)!;
-      const rect = element.getBoundingClientRect();
-      const text = document.createRange();
-      text.selectNodeContents(element);
-      return {
-        fullLabel: element.textContent === link.getAttribute('aria-label') && element.textContent.includes('12,345'),
-        lines: text.getClientRects().length,
-        below: rect.top > link.getBoundingClientRect().bottom,
-        rightGap: window.innerWidth - rect.right,
-        clipped: element.scrollWidth > element.clientWidth || element.scrollHeight > element.clientHeight,
-      };
-    }, stars);
-    assert.deepEqual(
-      { fullLabel: layout.fullLabel, lines: layout.lines, below: layout.below, clipped: layout.clipped },
-      { fullLabel: true, lines: 1, below: true, clipped: false },
-    );
-    assert.ok(layout.rightGap >= 6, `Expected tooltip rightGap >= 6, got ${layout.rightGap}`);
-    assert.equal(colors.count, colors.primary);
-    assert.equal(colors.icon, colors.primary);
-
-    await page.mouse.move(100, 100);
-    await page.setViewport({ width: 320, height: 800 });
-    await page.$eval(stars, link => link.setAttribute('data-icon-tooltip', 'OpenDesign'.repeat(12)));
-    await page.hover(stars);
-    await page.waitForSelector(tip);
-    assert.ok(await page.$eval(tip, element => {
-      const rect = element.getBoundingClientRect();
-      return rect.left >= 6 && rect.right <= window.innerWidth - 6 && element.scrollWidth <= element.clientWidth;
-    }));
   });
 
   it('shows canvas tooltips for collapsed labels and hides them when labels return', async (t) => {

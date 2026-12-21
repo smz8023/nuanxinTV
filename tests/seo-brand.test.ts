@@ -1,4 +1,4 @@
-import { BRAND, BRAND_HOST, BRAND_KEYWORDS, DISPLAY_NAMES, LEGACY_STORAGE_PREFIXES, resolveGitHubRepository } from '../shared/brand.ts';
+import { BRAND, BRAND_HOST, BRAND_KEYWORDS, DISPLAY_NAMES, LEGACY_STORAGE_PREFIXES } from '../shared/brand.ts';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { glob, mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -200,22 +200,6 @@ test('Studio runtime SEO TDK, ?lang=en switch, theme-color, and Settings title i
   {
     const { url } = await handle.listen(0, '127.0.0.1');
     const page = await browser.newPage();
-    const repository = resolveGitHubRepository(process.env);
-    // Keep the settings and metadata checks independent of GitHub availability.
-    await page.setRequestInterception(true);
-    page.on('request', (request) => {
-      if (request.url() === `https://api.github.com/repos/${repository}`) {
-        void request.respond({
-          contentType: 'application/json',
-          headers: { 'Access-Control-Allow-Origin': '*' },
-          body: JSON.stringify({ stargazers_count: 42 }),
-        });
-      } else if (request.url().startsWith('https://api.github.com/')) {
-        void request.abort();
-      } else {
-        void request.continue();
-      }
-    });
     const consoleErrors: string[] = [];
     const pageErrors: string[] = [];
     const http500s: string[] = [];
@@ -233,8 +217,7 @@ test('Studio runtime SEO TDK, ?lang=en switch, theme-color, and Settings title i
     await page.goto(`${url}/?lang=zh`, { waitUntil: 'domcontentloaded', timeout: 30_000 });
     await page.waitForSelector('[data-testid="home-view"]', { timeout: 15_000 });
 
-    assert.equal(await page.$eval('[data-testid="github-stars-link"]', link => link.getAttribute('href')),
-      `https://github.com/${repository}`);
+    assert.equal(await page.$('[data-testid="github-stars-link"]'), null);
 
     const zhMeta = await page.evaluate(() => {
       const getMeta = (attr: 'name' | 'property', key: string) =>
@@ -273,10 +256,17 @@ test('Studio runtime SEO TDK, ?lang=en switch, theme-color, and Settings title i
     assert.equal(zhMeta.faviconSvgHref, '/favicon.svg');
     assert.equal(zhMeta.ldType, 'SoftwareApplication');
 
-    // Theme toggle in bottom-left user popover syncs meta[name="theme-color"]
-    await page.click('[data-testid="sidebar-user-btn"]');
-    await page.waitForSelector('[data-slot="dark-mode-option"][data-mode="light"]', { timeout: 5_000 });
-    await page.click('[data-slot="dark-mode-option"][data-mode="light"]');
+    assert.equal(await page.$eval('.otv-wordmark', el => el.textContent), BRAND.displayName);
+    await page.click('[data-testid="sidebar-settings-btn"]');
+    await page.waitForSelector('[data-testid="settings-modal"]', { timeout: 10_000 });
+    await page.waitForFunction(() => document.title.includes('设置中心'), { timeout: 5_000 });
+    assert.ok((await page.title()).includes(BRAND.displayName));
+    await page.click('[data-testid="settings-nav-about"]');
+    await page.waitForSelector('.otv-sc-about-hero');
+    assert.equal(await page.$eval('.otv-sc-about-hero h2', el => el.textContent), BRAND.displayName + ' Studio');
+    await page.click('[data-testid="settings-nav-appearance"]');
+    await page.waitForSelector('[data-testid="settings-theme-light"]');
+    await page.click('[data-testid="settings-theme-light"]');
     await page.waitForFunction(
       () => document.documentElement.getAttribute('data-theme') === 'light',
       { timeout: 5_000 },
@@ -286,12 +276,7 @@ test('Studio runtime SEO TDK, ?lang=en switch, theme-color, and Settings title i
     );
     assert.notEqual(lightThemeColor, zhMeta.themeColor);
     assert.equal(lightThemeColor, '#f7f8fa');
-    await page.click('[data-slot="dark-mode-option"][data-mode="dark"]');
-
-    // Settings center updates document.title
-    await page.click('[data-testid="sidebar-settings-btn"]');
-    await page.waitForSelector('[data-testid="settings-modal"]', { timeout: 10_000 });
-    await page.waitForFunction(() => document.title.includes('设置中心'), { timeout: 5_000 });
+    await page.click('[data-testid="settings-theme-dark"]');
 
     // ?lang=en switches TDK + OG locale/image cleanly
     await page.goto(`${url}/?lang=en`, { waitUntil: 'domcontentloaded', timeout: 30_000 });

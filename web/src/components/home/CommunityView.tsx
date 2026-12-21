@@ -52,11 +52,11 @@ const TEMPLATES: ShowcaseTemplate[] = [
     aspectRatio: '9:16',
     titleZh: '霓虹雨夜 · 9:16 赛博悬疑短剧',
     titleEn: 'Neon Rain · 9:16 Cyber Suspense Short Drama',
-    subtitleZh: '完整 3 镜短剧工作流：Nano Banana 3 关键帧 + MiniMax H3 ($0.015/s) + Gemini TTS + 视频合成',
-    subtitleEn: 'Complete 3-shot drama DAG: Nano Banana 3 frames + MiniMax H3 ($0.015/s) + Gemini TTS + video editing',
-    estCost: '$0.21 / 集',
+    subtitleZh: '完整 3 镜短剧工作流：Nano Banana 3 关键帧 + MiniMax H3 + Gemini TTS + 视频合成',
+    subtitleEn: 'Complete 3-shot drama DAG: Nano Banana 3 frames + MiniMax H3 + Gemini TTS + video editing',
+    estCost: '',
     compareSavings: '节省 88%',
-    tags: ['短剧', '9:16', 'H3 $0.015/s'],
+    tags: ['短剧', '9:16', 'MiniMax H3'],
     buildGraph: (aspectRatio) => {
       const nodes: CanvasNode[] = [
         {
@@ -143,9 +143,9 @@ const TEMPLATES: ShowcaseTemplate[] = [
     aspectRatio: '9:16',
     titleZh: '赛博长安 · 国风漫剧模板',
     titleEn: 'Cyber ChangAn · Guofeng Motion Comic',
-    subtitleZh: '角色一致性定妆 + GPT Image 2.5 Flare ($0.003/张) + HappyWan ($0.045/s) + 旁白合成',
-    subtitleEn: 'Character consistency + GPT Image 2.5 Flare ($0.003/img) + HappyWan ($0.045/s) + voiceover',
-    estCost: '$0.28 / 话',
+    subtitleZh: '角色一致性定妆 + GPT Image 2.5 Flare + HappyWan + 旁白合成',
+    subtitleEn: 'Character consistency + GPT Image 2.5 Flare + HappyWan + voiceover',
+    estCost: '',
     compareSavings: '节省 82%',
     tags: ['漫剧', '国风赛博', 'HappyWan'],
     buildGraph: (aspectRatio) => {
@@ -414,8 +414,8 @@ export function CommunityView({ mode }: { mode: 'academy' | 'featured' | 'challe
         >
           <p className="otv-muted" style={{ margin: 0, maxWidth: 680 }}>
             {locale === 'zh-CN'
-              ? `使用 ${BRAND.displayName} + MiniMax H3 ($0.015/s) / HappyWan ($0.045/s) 制作 30 秒以上完整短剧或漫剧，单集成本控制在 $0.5 以内即可参赛。`
-              : `Produce a 30s+ short drama or motion comic under $0.50 per episode using ${BRAND.displayName} and 1/10-cost video models.`}
+              ? `使用 ${BRAND.displayName} 制作 30 秒以上的短剧或漫剧。`
+              : `Create a short drama or motion comic of at least 30 seconds with ${BRAND.displayName}.`}
           </p>
         </div>
 
@@ -424,7 +424,6 @@ export function CommunityView({ mode }: { mode: 'academy' | 'featured' | 'challe
             <div key={tpl.id} className="otv-card otv-card-pad" style={{ gap: 'var(--od-space-12)' }}>
               <div className="otv-form-row">
                 <strong>{locale === 'zh-CN' ? tpl.titleZh : tpl.titleEn}</strong>
-                <span className="otv-badge otv-badge-gold">{tpl.estCost}</span>
               </div>
               <div className="otv-muted" style={{ fontSize: 'var(--od-text-sm)' }}>
                 {locale === 'zh-CN' ? tpl.subtitleZh : tpl.subtitleEn}
@@ -458,7 +457,7 @@ export function CommunityView({ mode }: { mode: 'academy' | 'featured' | 'challe
       {
         title: locale === 'zh-CN' ? '02 · 如何用 @model / @node / @asset 让 Agent 精准编排' : '02 · Precision Orchestration with @ Mentions',
         body: locale === 'zh-CN'
-          ? '在右侧 Agent 对话框输入 @ 可自动补全低成本模型、画布节点和本地资产，直接修改并运行画布。'
+          ? '在右侧 Agent 对话框输入 @ 可自动补全模型、画布节点和本地资产，直接修改并运行画布。'
           : 'Use @ in the Agent composer to attach models, nodes, and local assets directly into execution.',
       },
       {

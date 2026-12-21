@@ -1,4 +1,3 @@
-import { BRAND } from '@shared/brand';
 import { useState } from 'react';
 import RiAddLine from 'open-design-ui/icons/add-line';
 import RiRefreshLine from 'open-design-ui/icons/refresh-line';
@@ -126,24 +125,6 @@ export function AgentManagerPanel() {
       )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--od-space-8)' }}>
-        <div
-          className="otv-card otv-card-pad"
-          style={{ background: 'var(--otv-surface-2)', gap: 'var(--od-space-6)' }}
-        >
-          <div className="otv-form-row">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--od-space-8)' }}>
-              <AgentAvatar agentId="opentv-native" size="sm" />
-              <strong>{locale === 'zh-CN' ? `${BRAND.displayName} 内置创作 Agent` : `${BRAND.displayName} Native Creative Agent`}</strong>
-            </div>
-            <span className="otv-badge otv-badge-success">Built-in</span>
-          </div>
-          <div className="otv-muted" style={{ fontSize: 'var(--od-text-sm)' }}>
-            {locale === 'zh-CN'
-              ? '原生集成画布工具调用（添加节点、连线、运行、FFmpeg 合成），支持任何已配置的文本大模型。'
-              : 'Native function-calling agent operating directly on canvas nodes, DAG runs, and FFmpeg stitching.'}
-          </div>
-        </div>
-
         {localAgents.map((agent) => (
           <div
             key={agent.id}

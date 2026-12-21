@@ -55,7 +55,6 @@ export function GenerationModelMentions({ isZh, onSelect }: {
       <div key={active} className="otv-mention-models">
         {groups[active].map((model) => {
           const label = model.displayName || model.name;
-          const price = model.priceLabel || model.costTier;
           return (
             <Button
               key={`${model.providerId}:${model.id}`}
@@ -65,14 +64,13 @@ export function GenerationModelMentions({ isZh, onSelect }: {
               title={label}
               onClick={() => onSelect({
                 kind: 'model', id: model.id, label, value: `@model:${model.id}`,
-                modality: model.modality, sublabel: `${model.modality} · ${price}`,
+                modality: model.modality, sublabel: model.modality,
               })}
             >
               <span className="otv-picker-row-lead">
                 <ModelAvatar modelId={model.id} size="xs" preferMark />
                 <span className="otv-truncate">{label}</span>
               </span>
-              {price && <span className="otv-mention-sublabel">{price}</span>}
             </Button>
           );
         })}

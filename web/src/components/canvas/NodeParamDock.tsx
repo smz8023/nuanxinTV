@@ -30,7 +30,6 @@ import RiLandscapeLine from 'open-design-ui/icons/landscape-line';
 import RiLink from 'open-design-ui/icons/link';
 import RiLoader4Line from 'open-design-ui/icons/loader-4-line';
 import RiLockLine from 'open-design-ui/icons/lock-line';
-import RiLoginBoxLine from 'open-design-ui/icons/login-box-line';
 import RiMagicLine from 'open-design-ui/icons/magic-line';
 import RiMoreLine from 'open-design-ui/icons/more-line';
 import RiMovie2Line from 'open-design-ui/icons/movie-2-line';
@@ -70,21 +69,15 @@ import {
   toggleNodeStylePreset,
 } from '@shared/node-presets';
 import {
-  atlasUpscalerForNode,
-  getCostSavingsBadge,
-  validUpscaleSpec,
+atlasUpscalerForNode, validUpscaleSpec
 } from '@shared/model-presets';
 import {
-  audioEditorPrompt,
-  audioGenerationPrompt,
-  connectedImageAssets,
+  audioEditorPrompt, connectedImageAssets,
   normalizeAudioMode,
-  normalizeImageMode,
-  normalizeVideoMode,
-  resolveCanvasVideoMode,
+  normalizeImageMode, resolveCanvasVideoMode,
   validateCanvasNodeInputs,
   validateCanvasNodeMediaHealth,
-  type NodeValidationReasonCode,
+type NodeValidationReasonCode
 } from '@shared/node-validation';
 import {
   canonicalizeVideoMode,
@@ -105,7 +98,6 @@ import {
   type PromptMentionRef,
 } from '@shared/prompt-mentions';
 import type {
-  AspectRatio,
   AssetItem,
   AssetRef,
   CanvasNode,
@@ -113,35 +105,31 @@ import type {
   MaterialPreset,
   ModelDescriptor,
   ModelModality,
-  Stage3DState,
+Stage3DState
 } from '@shared/types';
 import { buildLocalCodingAgentModels } from '@shared/local-agent-models';
 import { api } from '@/api/client';
-import { modelKey, nodeModelId } from '../../platform/models';
+import { nodeModelId } from '../../platform/models';
 import { useAgentTextModels } from '../../store/useAgentTextModels';
-import { canvasKey, planLabel, selectAudioNodeModel, showPricing, useAppStore } from '@/store/useAppStore';
+import { canvasKey, selectAudioNodeModel, useAppStore } from '@/store/useAppStore';
 import {
   buildModeSwitchAutoModelToast,
   countNodeMediaInputs,
   findCurrentModelForNode,
-  getGenerationModeLabel,
-  isModelReadyForCurrentAccount,
-  isStrictVideoTaskMode,
+  getGenerationModeLabel, isStrictVideoTaskMode,
   modelSupportsMode,
   resolveNodeModeSwitchPatch,
-  resolveVideoModelSelectionPlan,
+resolveVideoModelSelectionPlan
 } from './nodeModeSelection';
 import { useI18n } from '@/store/useI18n';
 import { createStageActor, resolveStageActors, STAGE_ACTOR_LIMIT } from '@/utils/stage3dActors';
 import { queueCopy } from '@/i18n/video-orders';
-import { hasConfiguredByokProvider, isPaidMultimodalPlan } from '@/utils/monetization';
 import { buildWorkspacePath } from '@/router/paths';
 import { isHostChromeMode } from '@/utils/hostChrome';
 import { formatShortModelName } from '@/utils/nodeVisuals';
 import { activeVisualTake, measuredSpecs, outputDuration, requestSpecs } from '@/utils/takeSpecs';
 import { normalizeTrackingModelId, resolveTrackingBillingRoute } from '@shared/tracking-config';
-import { createTrackingEntryId, trackUiClick } from '@/tracking/tracert';
-import { useElementViewed } from '@/tracking/useElementViewed';
+import { trackUiClick } from '@/tracking/tracert';
 import { ModelAvatar } from '../common/BrandIcons';
 import { MaterialVisualPreview } from '../common/MaterialVisualPreview';
 import { DockPresetsPopoverContent } from './DockPresetsPopover';
@@ -155,7 +143,6 @@ import {
 import { ImageSpecPopoverContent, VideoSpecPopoverContent } from './DockSpecControls';
 import { DockPortraitHint } from './DockPortraitHint';
 import { RatioGlyph } from './RatioGlyph';
-import { useDockCostLabel } from './useDockCostLabel';
 import {
   computeDockPopoverLayout,
   type DockPopoverAlign,
@@ -880,11 +867,7 @@ const StandardNodeParamDock: React.FC<NodeParamDockProps> = ({
     () => buildLocalCodingAgentModels(discoveredLocalAgents, { includeUnavailable: true }),
     [discoveredLocalAgents],
   );
-  const plan = useAppStore(planLabel);
-  const pricing = useAppStore(showPricing);
-  const canLogin = useAppStore(s => s.canLogin);
   const accountStatus = useAppStore((s) => s.accountStatus);
-  const loginOpenDesign = useAppStore((s) => s.loginOpenDesign);
   const openSettings = useAppStore((s) => s.openSettings);
   const userPresets = useAppStore((s) => s.userPresets);
   const projectAssets = useAppStore((s) => s.projectAssets);
@@ -901,7 +884,6 @@ const StandardNodeParamDock: React.FC<NodeParamDockProps> = ({
   const currentTake = node.data.activeTakeIndex ?? takes.length - 1;
   const visualTake = node.type === 'video' || node.type === 'image' ? activeVisualTake(node.data) : undefined;
   const output = visualTake?.outputAssets?.[0];
-  const cost = takes[currentTake]?.costUsd ?? node.data.lastCostUsd;
   const updateNode = useAppStore((s) => s.updateNode);
   const connectNodes = useAppStore((s) => s.connectNodes);
   const deleteEdges = useAppStore((s) => s.deleteEdges);
@@ -1633,26 +1615,6 @@ const StandardNodeParamDock: React.FC<NodeParamDockProps> = ({
     void selectNodeTake(node.id, index);
   };
 
-  const [pickerUpgradeEntryId, setPickerUpgradeEntryId] = useState<string>(() => createTrackingEntryId());
-  const showModelPickerUpgrade =
-    openPop?.kind === 'models' &&
-    !hasConfiguredByokProvider(providers) &&
-    Boolean(accountStatus?.signedIn) &&
-    modelTab !== 'text' &&
-    pricing &&
-    !isPaidMultimodalPlan(plan);
-  useElementViewed(
-    showModelPickerUpgrade,
-    showModelPickerUpgrade ? `model_picker_upgrade:${node.id}:${modelTab}` : null,
-    'model_picker',
-    'upgrade_cta',
-    {
-      hook_id: 'model_picker_upgrade',
-      entry_id: pickerUpgradeEntryId,
-      option_value: modelTab,
-      ...(activeProjectId ? { work_id: activeProjectId } : {}),
-    },
-  );
   const audioTrackRoleLabel =
     (node.data.audioTrackKind ?? (audioMode === 'text-to-music' ? 'bgm' : audioMode === 'text-to-sfx' ? 'sfx' : 'voiceover')) ===
     'bgm'
@@ -2117,15 +2079,6 @@ const StandardNodeParamDock: React.FC<NodeParamDockProps> = ({
   const maxTextLength = effectiveModel?.capabilities?.maxTextLength;
   const hasPromptLimit = maxTextLength !== undefined && Number.isSafeInteger(maxTextLength) && maxTextLength > 0;
   // The audio quote also includes upstream text that isn't in this editor.
-  const billableLength = useMemo(
-    () => isAudioNode ? Array.from(audioGenerationPrompt(node, canvas)).length : promptLength,
-    [isAudioNode, node, canvas, promptLength],
-  );
-  const costId = React.useId();
-  const costLabel = useDockCostLabel({
-    node, canvas, models, modelId, model: effectiveModel, promptLength: billableLength, atlasHasApiKey,
-    blocked: isRunBlocked, catalogReady: nodeModelCheck.catalogState === 'ready',
-  });
   const resolvedPopoverDirection = popoverDirection ?? (placement === 'top' ? 'down' : 'up');
 
   const isVisualNode = node.type === 'image' || node.type === 'video';
@@ -3343,9 +3296,6 @@ const StandardNodeParamDock: React.FC<NodeParamDockProps> = ({
             }
           />
           <div className="otv-dock-prompt-meta">
-            {isAudioNode && !isRunBlocked && (
-              <span>{isZh ? '预估费用，实扣以结算为准' : 'Estimate only. Final charge may vary.'}</span>
-            )}
             <span
               className="otv-dock-char-count"
               title={hasPromptLimit
@@ -3418,17 +3368,7 @@ const StandardNodeParamDock: React.FC<NodeParamDockProps> = ({
           >
             <div className="otv-muted">{nodeModelCheck.reason}</div>
             <div className="otv-dock-status-banner-actions">
-              {nodeModelCheck.requiresSignIn && canLogin ? (
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="xs"
-                  icon={<RiLoginBoxLine size={11} aria-hidden="true" />}
-                  onClick={() => void loginOpenDesign({ hookId: 'model_manager_signin' })}
-                >
-                  {isZh ? '登录 OpenDesign' : 'Sign in'}
-                </Button>
-              ) : nodeModelCheck.suggestedModel ? (
+              {nodeModelCheck.suggestedModel ? (
                 <Button
                   type="button"
                   variant="primary"
@@ -3459,17 +3399,6 @@ const StandardNodeParamDock: React.FC<NodeParamDockProps> = ({
                   }}
                 >
                   {isZh ? '换一个可用模型' : 'Switch to an available model'}
-                </Button>
-              )}
-              {nodeModelCheck.canSwitchWorkspace && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  data-testid="dock-switch-workspace-btn"
-                  onClick={() => openSettings('account')}
-                >
-                  {isZh ? '切换工作区' : 'Switch workspace'}
                 </Button>
               )}
               <Button
@@ -3580,17 +3509,6 @@ const StandardNodeParamDock: React.FC<NodeParamDockProps> = ({
                     }
                     localAgentModels={filteredLocalAgentModels}
                     currentModel={currentModel}
-                    canLogin={canLogin}
-                    providers={providers}
-                    accountStatus={accountStatus}
-                    pricing={pricing}
-                    plan={plan}
-                    upgradeEntryId={pickerUpgradeEntryId}
-                    onUpgradeEntryIdRotated={setPickerUpgradeEntryId}
-                    onSignIn={() => {
-                      setOpenPop(null);
-                      void loginOpenDesign({ hookId: 'model_manager_signin' });
-                    }}
                     onOpenLocalH3Settings={() => {
                       setOpenPop(null);
                       useAppStore.getState().openSettings('local-h3');
@@ -3799,7 +3717,6 @@ const StandardNodeParamDock: React.FC<NodeParamDockProps> = ({
                           effectiveModel={effectiveModel}
                           takes={takes}
                           currentTake={currentTake}
-                          cost={cost}
                           isRunning={isRunning}
                           onSelectTake={handleSelectTake}
                           allowedAspectRatios={allowedAspectRatios}
@@ -3830,7 +3747,6 @@ const StandardNodeParamDock: React.FC<NodeParamDockProps> = ({
                           effectiveModel={effectiveModel}
                           takes={takes}
                           currentTake={currentTake}
-                          cost={cost}
                           isRunning={isRunning}
                           onSelectTake={handleSelectTake}
                           allowedAspectRatios={allowedAspectRatios}
@@ -3872,12 +3788,6 @@ const StandardNodeParamDock: React.FC<NodeParamDockProps> = ({
                                 </Button>
                               ))}
                             </div>
-                          </div>
-                        )}
-                        {cost != null && cost > 0 && (
-                          <div className="otv-form-row">
-                            <span>{isZh ? '当前版本费用' : 'Current take cost'}</span>
-                            <span>${cost.toFixed(4)}</span>
                           </div>
                         )}
 
@@ -4133,7 +4043,6 @@ const StandardNodeParamDock: React.FC<NodeParamDockProps> = ({
                           : undefined)
               }
             >
-              {!isRunning && costLabel && <span id={costId} className="otv-dock-cost">{costLabel}</span>}
               {isQueued ? (
                 <Button
                   type="button"
@@ -4164,7 +4073,6 @@ const StandardNodeParamDock: React.FC<NodeParamDockProps> = ({
               ) : (
                 <Button
                   type="button"
-                  aria-describedby={!isRunning && costLabel ? costId : undefined}
                   variant={isRunBlocked ? 'secondary' : 'primary'}
                   size="xs"
                   className="otv-dock-run-btn"
@@ -4193,11 +4101,7 @@ const StandardNodeParamDock: React.FC<NodeParamDockProps> = ({
                             : voiceBlocked && nodeModelCheck.ready
                               ? voiceLabel
                               : isRunBlocked
-                                ? !nodeModelCheck.ready && nodeModelCheck.requiresSignIn
-                                  ? isZh
-                                    ? '请先登录'
-                                    : 'Sign in required'
-                                  : isZh
+                    ? isZh
                                     ? '当前不可用'
                                     : 'Unavailable'
                                 : embedded && (node.data.outputAssets?.length ?? 0) > 0

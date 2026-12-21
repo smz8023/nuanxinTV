@@ -1,6 +1,5 @@
 import { currentGeneration } from '../generation-tracking.ts';
 import { dispatcher, initializeCompatibleProxy, proxyOptions } from './compatible-proxy.ts';
-export { configureCompatibleProxy } from './compatible-proxy.ts';
 import type { CatalogQuery } from './catalog-query.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { open } from 'node:fs/promises';
@@ -17,6 +16,7 @@ import { normalizeVideoMode } from '../../shared/node-validation.ts';
 import type { AtlasTextResponse, ChatMessage, ChatToolCall, ChatToolDefinition } from './atlascloud.ts';
 import { downloadMediaOutput, toAtlasMediaInput } from './atlascloud.ts';
 import type { ImageGenerationRequest, VideoGenerationRequest } from './store.ts';
+export { configureCompatibleProxy } from './compatible-proxy.ts';
 
 function cleanBaseUrl(baseUrl: string): string {
   const trimmed = baseUrl.trim().replace(/\/+$/, '');
@@ -35,7 +35,7 @@ function compatHeaders(apiKey?: string, extra: Record<string, string> = {}): Rec
   return headers;
 }
 
-async function compatibleFetch(url: string | URL, init: RequestInit): Promise<Response> {
+export async function compatibleFetch(url: string | URL, init: RequestInit): Promise<Response> {
   if (!proxyOptions) return fetch(url, init);
   if (!dispatcher) initializeCompatibleProxy((await import('undici')).default);
   const options = dispatcher ? { ...init, dispatcher } : init;
@@ -225,6 +225,57 @@ const standardVoices = ['alloy', 'ash', 'coral', 'echo', 'fable', 'nova', 'onyx'
 const miniVoices = [...standardVoices, 'ballad', 'verse', 'marin', 'cedar'];
 const nonSpeech = /whisper|transcrib|transcription|recognition|(?:^|[-_/])(?:asr|stt|realtime)(?:[-_/]|$)|seed-audio|gpt-(?:4o-)?audio/i;
 
+export function flow2ApiModality(model: string): 'image' | 'video' | undefined {
+  const id = model.trim().toLowerCase();
+  if (/^(?:veo[-_]3[._]1(?:[-_]|$)|omni[-_]1[._]2[-_]flash(?:[-_]|$))/.test(id)) return 'video';
+  if (/^(?:nano[-_/]?banana|gemini.*(?:image|imagen)|(?:image|imagen).*gemini|imagen(?:[-_.]|$)|gemini-flow-(?:svg|layers|segments)(?:$|[-_.]))/.test(id)) return 'image';
+  return undefined;
+}
+
+export function isFlow2ApiVideoModel(model: string): boolean {
+  return flow2ApiModality(model) === 'video';
+}
+
+function isOpenAiGptImageModel(model: string): boolean {
+  return /^gpt-(?:image|img)-\d/i.test(model.trim());
+}
+
+function openAiGptImageFeatures() {
+  const supportedModes = ['text-to-image', 'image-to-image'];
+  return {
+    supportedModes,
+    categories: supportedModes.map((mode) => mode.toUpperCase()),
+    supportsReferenceImages: true,
+  };
+}
+
+function flow2ApiVideoFeatures(id: string) {
+  const lower = id.toLowerCase();
+  const modes = /(?:^|[-_])extend(?:$|[-_])/.test(lower) ? ['video-extend']
+    : /(?:^|[-_])r2v(?:$|[-_])/.test(lower) ? ['reference-to-video']
+      : /(?:^|[-_])i2v(?:$|[-_])/.test(lower) ? ['image-to-video', 'first-last-frame']
+        : lower.startsWith('omni-') ? ['text-to-video', 'image-to-video', 'reference-to-video']
+          : ['text-to-video'];
+  return {
+    supportedModes: modes,
+    supportsFirstLastFrame: modes.includes('first-last-frame'),
+    supportsReferenceImages: modes.includes('reference-to-video'),
+    supportsAudioOutput: true,
+  };
+}
+
+function flow2ApiImageFeatures(id: string) {
+  const lower = id.toLowerCase();
+  const modes = /gemini-flow-(?:layers|segments)/.test(lower) ? ['image-to-image']
+    : /gemini-flow-svg/.test(lower) ? ['text-to-image']
+      : ['text-to-image', 'image-to-image'];
+  return {
+    supportedModes: modes,
+    categories: modes.map((mode) => mode.toUpperCase()),
+    supportsReferenceImages: modes.includes('image-to-image'),
+  };
+}
+
 function speechFeatures(id: string, ark: boolean, custom?: ModelDescriptor): Partial<ModelDescriptor> {
   const voices = /^tts-1(?:-hd)?$/.test(id) ? standardVoices
     : /^gpt-4o-mini-tts(?:-2025-12-15)?$/.test(id) ? miniVoices : undefined;
@@ -281,12 +332,18 @@ export async function listCompatibleModels(opts: CatalogRequest & {
       const id = typeof row?.id === 'string' ? row.id.trim() : '';
       if (!id || results.has(id)) continue;
       const lower = id.toLowerCase();
-      const video = isArkVideoModel(opts.providerId, opts.baseUrl, id) ? arkVideoFeatures(id) : undefined;
-      const modality = video ? 'video' : /tts|speech|audio/.test(lower) || nonSpeech.test(id)
+      const arkVideo = isArkVideoModel(opts.providerId, opts.baseUrl, id);
+      const flowModality = flow2ApiModality(id);
+      const gptImage = isOpenAiGptImageModel(id);
+      const video = arkVideo ? arkVideoFeatures(id) : flowModality === 'video' ? flow2ApiVideoFeatures(id) : undefined;
+      const image = flowModality === 'image' || gptImage || /dall-e|flux|sdxl|(?:^|\/)seedream(?:[-.]|$)/.test(lower);
+      const modality = video ? 'video' : image || /dall-e|flux|sdxl|gpt-image|(?:^|\/)seedream(?:[-.]|$)/.test(lower)
+        ? 'image'
+        : /tts|speech|audio/.test(lower) || nonSpeech.test(id)
         ? 'audio'
-        : /dall-e|image|flux|sdxl|gpt-image|(?:^|\/)(?:doubao-)?seedream(?:[-.]|$)/.test(lower)
-          ? 'image'
           : 'text';
+      const imageFeatures = flowModality === 'image' ? flow2ApiImageFeatures(id)
+        : gptImage ? openAiGptImageFeatures() : undefined;
       results.set(id, {
         id,
         name: id,
@@ -294,10 +351,11 @@ export async function listCompatibleModels(opts: CatalogRequest & {
         providerId: opts.providerId,
         providerKind: 'openai-compatible',
         modality,
-        categories: video?.supportedModes.map((mode) => mode.toUpperCase()) ??
+        categories: video?.supportedModes.map((mode) => mode.toUpperCase()) ?? imageFeatures?.categories ??
           [modality === 'image' ? 'TEXT-TO-IMAGE' : 'LLM'],
         ...(modality === 'audio' && speechFeatures(id, ark)),
         ...(ark && modality === 'image' && arkImageFeatures(id)),
+        ...imageFeatures,
         ...video,
         costTier: 'standard',
       });
@@ -531,6 +589,223 @@ function compatibleErrorDetail(body: unknown, apiKey?: string) {
 
 const maxImageBytes = 30 * 1024 * 1024;
 
+function flow2ApiImageModelId(model: string, aspectRatio?: string, resolution?: string): string {
+  const toolModel = /^gemini-flow-(?:svg|layers|segments)$/i.test(model);
+  if (toolModel) return model;
+  let id = /^nano[-_/]?banana-?3$/i.test(model) ? 'gemini-3.1-flash-image' : model;
+  const ratios: Record<string, string> = {
+    '1:1': 'square', '9:16': 'portrait', '16:9': 'landscape', '3:4': 'three-four', '4:3': 'four-three',
+    '2:3': 'two-three', '3:2': 'three-two', '4:5': 'four-five', '5:4': 'five-four', '21:9': 'ultrawide',
+    '1:4': 'one-four', '4:1': 'four-one', '1:8': 'one-eight', '8:1': 'eight-one',
+  };
+  const ratio = aspectRatio?.trim();
+  if (ratio && ratios[ratio] && !/(?:^|-)(?:square|landscape|portrait|three-four|four-three|two-three|three-two|four-five|five-four|ultrawide|one-four|four-one|one-eight|eight-one)(?:-|$)/i.test(id)) {
+    id += `-${ratios[ratio]}`;
+  }
+  const size = resolution?.trim().toLowerCase();
+  if (size && ['2k', '4k', '8k'].includes(size) && !/(?:^|-)\d+k(?:-|$)/i.test(id)) id += `-${size}`;
+  return id;
+}
+
+function flow2ApiVideoModelId(model: string, opts: Pick<VideoGenerationRequest, 'duration' | 'aspectRatio'>): string {
+  if (/(?:^|-)\d+s-(?:landscape|portrait)(?:-360p)?$/i.test(model)) return model;
+  const orientation = /^(?:9:16|portrait)$/i.test(opts.aspectRatio?.trim() ?? '') ? 'portrait' : 'landscape';
+  const lower = model.toLowerCase();
+  const extend = /(?:^|-)extend$/.test(lower);
+  const omni = lower.startsWith('omni-');
+  let seconds = Number.isFinite(opts.duration) ? Math.round(opts.duration!) : undefined;
+  if (omni) {
+    seconds = extend ? Math.max(3, Math.min(10, seconds ?? 8)) : Math.max(3, Math.min(15, seconds ?? 8));
+  } else {
+    const requested = seconds ?? 8;
+    seconds = requested <= 4 ? 4 : requested <= 6 ? 6 : 8;
+    if (extend) seconds = 8;
+  }
+  return `${model}-${seconds}s-${orientation}`;
+}
+
+async function flow2ApiCompletion(opts: {
+  baseUrl: string;
+  apiKey?: string;
+  model: string;
+  messages: Array<{ role: 'user'; content: string | Array<Record<string, unknown>> }>;
+  video?: string;
+  signal?: AbortSignal;
+  timeoutMs: number;
+}): Promise<string> {
+  const timeout = AbortSignal.timeout(opts.timeoutMs);
+  const signal = opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout;
+  const response = await compatibleFetch(`${cleanBaseUrl(opts.baseUrl)}/chat/completions`, {
+    method: 'POST',
+    redirect: 'error',
+    headers: compatHeaders(opts.apiKey, { 'Content-Type': 'application/json', Accept: 'text/event-stream' }),
+    body: JSON.stringify({
+      model: opts.model,
+      messages: opts.messages,
+      ...(opts.video ? { video: opts.video } : {}),
+      stream: true,
+    }),
+    signal,
+  });
+  if (!response.ok) {
+    const body = response.headers.get('content-type')?.includes('json')
+      ? await readErrorBody(response)
+      : await response.text().catch(() => '');
+    throw new Error(`Flow2API generation failed (HTTP ${response.status}): ${compatibleErrorDetail(body, opts.apiKey)}`);
+  }
+  if (!response.body) throw new Error('Flow2API returned an empty generation stream.');
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let output = '';
+  const consume = (line: string) => {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('data:')) return;
+    const data = trimmed.slice(5).trim();
+    if (!data || data === '[DONE]') return;
+    let chunk: any;
+    try { chunk = JSON.parse(data); } catch { return; }
+    if (chunk?.error) {
+      const message = typeof chunk.error === 'string' ? chunk.error : chunk.error.message ?? chunk.error.detail ?? 'Generation failed';
+      const key = opts.apiKey?.trim();
+      const safeMessage = key ? String(message).replaceAll(key, '***') : String(message);
+      throw new Error(`Flow2API generation failed: ${safeMessage.slice(0, 400)}`);
+    }
+    const choice = chunk?.choices?.[0];
+    const content = choice?.delta?.content ?? choice?.message?.content ?? chunk?.result ?? chunk?.url;
+    if (typeof content === 'string') output += content;
+    else if (Array.isArray(content)) {
+      for (const part of content) if (typeof part?.text === 'string') output += part.text;
+    }
+  };
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      buffer += decoder.decode(value, { stream: !done });
+      if (done && buffer) buffer += '\n';
+      let newline: number;
+      while ((newline = buffer.indexOf('\n')) >= 0) {
+        const line = buffer.slice(0, newline);
+        buffer = buffer.slice(newline + 1);
+        consume(line);
+      }
+      if (done) break;
+    }
+  } catch (error) {
+    void reader.cancel().catch(() => {});
+    throw error;
+  }
+  if (!output.trim()) throw new Error('Flow2API returned no generated media.');
+  return output;
+}
+
+function flow2ApiMediaUrls(content: string, modality: 'image' | 'video'): string[] {
+  const matches = modality === 'image'
+    ? [...content.matchAll(/!\[[^\]]*\]\((https?:\/\/[^\s)]+|data:image\/[^\s)]+)\)/gi)]
+    : [...content.matchAll(/<video\b[^>]*\bsrc=["']([^"']+)["']/gi)];
+  const urls = matches.map((match) => match[1].trim()).filter(Boolean);
+  if (urls.length) return [...new Set(urls)];
+  const direct = /(?:^|\s)(https?:\/\/[^\s<>"']+|data:(?:image|video)\/[^\s<>"']+)/gi;
+  const candidates = [...content.matchAll(direct)].map((match) => match[1].replace(/[),.;]+$/, ''));
+  return [...new Set(candidates.filter((url) => modality === 'image'
+    ? /^data:image\//i.test(url) || /\.(?:png|jpe?g|webp|gif|avif)(?:[?#]|$)/i.test(url)
+    : /^data:video\//i.test(url) || /\.(?:mp4|webm|mov)(?:[?#]|$)/i.test(url)))];
+}
+
+async function generateFlow2ApiImage(opts: ImageGenerationRequest & {
+  baseUrl: string; apiKey?: string; model: string;
+}): Promise<Array<{ buffer: Buffer; mimeType: string }>> {
+  const refs = opts.referenceImages ?? [];
+  const mode = opts.mode === 'image-to-image' || refs.length ? 'image-to-image' : 'text-to-image';
+  if (!flow2ApiImageFeatures(opts.model).supportedModes.includes(mode)) {
+    throw new Error(`Flow2API image model ${opts.model} does not support ${mode}.`);
+  }
+  const prompt = [opts.prompt.trim(), opts.negativePrompt?.trim() ? `Avoid: ${opts.negativePrompt.trim()}` : ''].filter(Boolean).join('\n\n');
+  const content: Array<Record<string, unknown>> = [{ type: 'text', text: prompt }];
+  for (const input of refs) {
+    const url = await arkImageInput(input);
+    content.push({ type: 'image_url', image_url: { url } });
+  }
+  const response = await flow2ApiCompletion({
+    baseUrl: opts.baseUrl,
+    apiKey: opts.apiKey,
+    model: flow2ApiImageModelId(opts.model, opts.aspectRatio, opts.resolution),
+    messages: [{ role: 'user', content }],
+    signal: opts.signal,
+    timeoutMs: 3 * 60_000,
+  });
+  const urls = flow2ApiMediaUrls(response, 'image');
+  if (!urls.length && /^gemini-flow-svg$/i.test(opts.model)) {
+    const svg = response.match(/<svg\b[\s\S]*?<\/svg>/i)?.[0];
+    if (svg) return [{ buffer: Buffer.from(svg), mimeType: 'image/svg+xml' }];
+  }
+  if (!urls.length) throw new Error('Flow2API response did not contain an image URL.');
+  const outputs: Array<{ buffer: Buffer; mimeType: string }> = [];
+  for (const url of urls.slice(0, 4)) {
+    const output = await downloadMediaOutput(url, { signal: opts.signal });
+    if (!output.mimeType.startsWith('image/')) throw new Error('Flow2API returned a non-image output.');
+    outputs.push({ buffer: output.buffer, mimeType: output.mimeType });
+  }
+  return outputs;
+}
+
+async function generateOpenAiGptImageEdit(opts: ImageGenerationRequest & {
+  baseUrl: string; apiKey?: string; model: string; size?: string; n?: number; referenceImages: Array<string | Buffer>;
+}): Promise<Array<{ buffer: Buffer; mimeType: string }>> {
+  if (!opts.referenceImages.length) throw new Error('GPT Image editing requires at least one reference image.');
+  if (opts.referenceImages.length > 16) throw new Error('GPT Image editing accepts up to 16 reference images.');
+  const form = new FormData();
+  form.set('model', opts.model);
+  form.set('prompt', opts.prompt);
+  if (opts.n) form.set('n', String(opts.n));
+  if (opts.size) form.set('size', opts.size);
+  for (let index = 0; index < opts.referenceImages.length; index += 1) {
+    const input = await arkImageInput(opts.referenceImages[index]);
+    const image = input.startsWith('data:')
+      ? (() => {
+          const match = /^data:(image\/(?:png|jpeg|webp));base64,([a-z0-9+/]+=*)$/i.exec(input);
+          if (!match) throw new Error('GPT Image edits accept PNG, JPEG, or WebP reference images.');
+          return { mimeType: match[1].toLowerCase(), buffer: Buffer.from(match[2], 'base64') };
+        })()
+      : await downloadMediaOutput(input, { signal: opts.signal });
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(image.mimeType)) {
+      throw new Error('GPT Image edits accept PNG, JPEG, or WebP reference images.');
+    }
+    const extension = image.mimeType === 'image/jpeg' ? 'jpg' : image.mimeType.slice('image/'.length);
+    const blob = new Blob([new Uint8Array(image.buffer)], { type: image.mimeType });
+    form.append('image[]', blob, `reference-${index + 1}.${extension}`);
+  }
+  const response = await compatibleFetch(`${cleanBaseUrl(opts.baseUrl)}/images/edits`, {
+    method: 'POST',
+    redirect: 'error',
+    headers: compatHeaders(opts.apiKey, { Accept: 'application/json' }),
+    body: form,
+    signal: opts.signal ?? AbortSignal.timeout(180_000),
+  });
+  if (!response.ok) {
+    const body = response.headers.get('content-type')?.includes('json')
+      ? await readErrorBody(response)
+      : await response.text().catch(() => '');
+    throw new Error(`GPT Image edit failed (HTTP ${response.status}): ${compatibleErrorDetail(body, opts.apiKey)}`);
+  }
+  const json = await response.json() as { data?: Array<{ b64_json?: string; url?: string }> };
+  const items = Array.isArray(json?.data) ? json.data : [];
+  if (!items.length) throw new Error('GPT Image edit returned no images.');
+  const outputs: Array<{ buffer: Buffer; mimeType: string }> = [];
+  for (const item of items.slice(0, 4)) {
+    if (typeof item.b64_json === 'string') {
+      const buffer = Buffer.from(item.b64_json, 'base64');
+      outputs.push({ buffer, mimeType: buffer[0] === 0xff && buffer[1] === 0xd8 ? 'image/jpeg' : 'image/png' });
+    } else if (typeof item.url === 'string') {
+      const downloaded = await downloadMediaOutput(item.url, { signal: opts.signal });
+      outputs.push({ buffer: downloaded.buffer, mimeType: downloaded.mimeType });
+    }
+  }
+  if (!outputs.length) throw new Error('GPT Image edit returned no downloadable images.');
+  return outputs;
+}
+
 export async function arkImageInput(input: string | Buffer, validateOnly = false) {
   let bytes: Buffer;
   if (typeof input === 'string') {
@@ -577,6 +852,12 @@ export async function generateCompatibleImage(opts: ImageGenerationRequest & {
   if (error) throw new Error(error);
   for (const input of refs) {
     await validateProviderMediaInput(input, 'image', { signal: opts.signal });
+  }
+  if (flow2ApiModality(opts.model) === 'image') {
+    return generateFlow2ApiImage({ ...opts, baseUrl, referenceImages: refs });
+  }
+  if (isOpenAiGptImageModel(opts.model) && refs.length) {
+    return generateOpenAiGptImageEdit({ ...opts, baseUrl, referenceImages: refs });
   }
   const images = await Promise.all(refs.map(input => arkImageInput(input)));
   const prompt = images.length && !opts.prompt.trim() ? 'Enhance details while preserving the original subject and composition.' : opts.prompt;
@@ -718,6 +999,82 @@ export async function generateArkVideo(opts: ArkVideoOptions, accepted: Map<stri
     await opts.onProgress?.(task.status);
     await delay(3000, undefined, { signal });
   }
+}
+
+export async function generateFlow2ApiVideo(opts: VideoGenerationRequest & {
+  baseUrl: string; apiKey?: string; model: string;
+}) {
+  const timeout = AbortSignal.timeout(20 * 60_000);
+  const signal = opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout;
+  if (flow2ApiModality(opts.model) !== 'video') {
+    throw new Error(`OpenAI-compatible model ${opts.model} is not a supported Flow2API video model.`);
+  }
+  const mode = normalizeVideoMode(opts.mode ?? (opts.lastImage ? 'first-last-frame'
+    : opts.video ? 'video-extend' : opts.referenceImages?.length ? 'reference-to-video'
+      : opts.image ? 'image-to-video' : 'text-to-video'), opts.model, Boolean(opts.image));
+  const features = flow2ApiVideoFeatures(opts.model);
+  if (!features.supportedModes.includes(mode)) {
+    throw new Error(`Flow2API model ${opts.model} does not support ${mode}.`);
+  }
+  if (opts.audio) throw new Error('Flow2API does not accept an audio input for this video model.');
+  if (mode === 'video-extend' && !opts.video) throw new Error('Flow2API video extension requires a source video.');
+  if (mode !== 'video-extend' && opts.video) throw new Error('Flow2API only accepts a video input for video extension.');
+
+  const imageInputs: Array<string | Buffer> = mode === 'first-last-frame'
+    ? [opts.image, opts.lastImage].filter((item): item is string | Buffer => Boolean(item))
+    : mode === 'image-to-video' ? [opts.image ?? opts.referenceImages?.[0]].filter((item): item is string | Buffer => Boolean(item))
+      : mode === 'reference-to-video' ? (opts.referenceImages?.length ? opts.referenceImages : opts.image ? [opts.image] : [])
+        : [];
+  if (mode === 'first-last-frame' && (!opts.image || !opts.lastImage)) {
+    throw new Error('Flow2API first-last-frame video requires both a first and last image.');
+  }
+  if ((mode === 'image-to-video' || mode === 'reference-to-video') && !imageInputs.length) {
+    throw new Error(`Flow2API ${mode} requires at least one reference image.`);
+  }
+  if (mode === 'text-to-video' && (opts.image || opts.lastImage || opts.referenceImages?.length)) {
+    throw new Error('Remove source images or choose an image-to-video model.');
+  }
+  if (mode === 'first-last-frame' && imageInputs.length !== 2) {
+    throw new Error('Flow2API first-last-frame video accepts exactly two images.');
+  }
+  if (mode === 'reference-to-video' && imageInputs.length > 3) {
+    throw new Error('Flow2API reference-to-video accepts up to three images.');
+  }
+
+  const parts: Array<Record<string, unknown>> = [{ type: 'text', text: opts.prompt }];
+  for (const input of imageInputs) {
+    await validateProviderMediaInput(input, 'image', { signal });
+    parts.push({ type: 'image_url', image_url: { url: await arkImageInput(input) } });
+  }
+  const video = opts.video ? await toAtlasMediaInput(opts.video, 'video/mp4') : undefined;
+  const started = Date.now();
+  await opts.beforeDispatch?.();
+  await opts.onProgress?.('generating');
+  opts.onProgressUpdate?.(35, 'Generating video…');
+  const content = await flow2ApiCompletion({
+    baseUrl: opts.baseUrl,
+    apiKey: opts.apiKey,
+    model: flow2ApiVideoModelId(opts.model, opts),
+    messages: [{ role: 'user', content: imageInputs.length ? parts : opts.prompt }],
+    video,
+    signal,
+    timeoutMs: 20 * 60_000,
+  });
+  const urls = flow2ApiMediaUrls(content, 'video');
+  if (!urls.length) throw new Error('Flow2API response did not contain a video URL.');
+  await opts.onProgress?.('downloading');
+  opts.onProgressUpdate?.(85, 'Downloading generated video…');
+  const { ffmpeg } = await resolveMediaBinaries();
+  if (!ffmpeg) throw new Error('Install FFmpeg before using Flow2API video models.');
+  const outputs: Array<{ buffer: Buffer; mimeType: string }> = [];
+  for (const url of urls.slice(0, 4)) {
+    const output = await downloadMediaOutput(url, { signal });
+    if (!output.mimeType.startsWith('video/')) throw new Error('Flow2API returned a non-video output.');
+    await validateMp4Buffer(output.buffer, ffmpeg, signal);
+    outputs.push({ buffer: output.buffer, mimeType: 'video/mp4' });
+  }
+  opts.onProgressUpdate?.(100, `Video ready (${Math.max(0, Math.round((Date.now() - started) / 1000))}s).`);
+  return { outputs };
 }
 
 export async function generateCompatibleSpeech(opts: {

@@ -1,3 +1,4 @@
+import { credentialsEn, credentialsZh } from '../../i18n/credentials.ts';
 import {
   accountModality,
   accountVideoMode,
@@ -291,6 +292,7 @@ function resolveProviderDisplayName(
   if (rawName) return rawName;
   if (providerId === 'atlascloud') return 'AtlasCloud';
   if (providerId === 'fal') return 'fal.ai';
+  if (providerId === 'lingke') return 'MiniMax H3';
   if (providerId === 'wavespeed') return 'WaveSpeedAI';
   if (providerId === 'openai') return 'OpenAI';
   if (providerId === 'openrouter') return 'OpenRouter';
@@ -303,7 +305,7 @@ function resolveProviderDisplayName(
 interface ExplicitByokTarget {
   providerId: string;
   provider?: ProviderConfig;
-  kind: 'atlascloud' | 'fal' | 'wavespeed' | 'ark' | 'openai-compatible' | 'unknown';
+  kind: 'atlascloud' | 'fal' | 'wavespeed' | 'lingke' | 'ark' | 'openai-compatible' | 'unknown';
   strictProvider: boolean;
 }
 
@@ -326,13 +328,10 @@ function resolveExplicitByokTarget(params: {
   if (isLocalCodingAgentModel(effectiveModel, rawProviderId)) return undefined;
   if (rawProviderId === 'opendesign-account') return undefined;
 
-  if (/^fal:/i.test(effectiveModel)) {
-    const provider = providers.find((p) => p.id === 'fal' || p.kind === 'fal');
-    return { providerId: provider?.id ?? 'fal', provider, kind: 'fal', strictProvider: true };
-  }
-  if (/^wavespeed:/i.test(effectiveModel)) {
-    const provider = providers.find((p) => p.id === 'wavespeed' || p.kind === 'wavespeed');
-    return { providerId: provider?.id ?? 'wavespeed', provider, kind: 'wavespeed', strictProvider: true };
+  const prefix = rawProviderId === 'lingke' ? 'lingke' : /^([^:]+):/.exec(effectiveModel)?.[1].toLowerCase();
+  if (prefix === 'lingke' || prefix === 'fal' || prefix === 'wavespeed') {
+    const provider = providers.find((p) => p.id === prefix || p.kind === prefix);
+    return { providerId: provider?.id ?? prefix, provider, kind: prefix, strictProvider: true };
   }
   // If an unpinned model already resolved to a configured BYOK relay (e.g. OPEND-7178 full relay ID), preserve it.
   if (!rawProviderId && currentModelUsesConfiguredByok) {
@@ -407,6 +406,7 @@ function formatExplicitByokReason(params: {
     target.kind === 'atlascloud' ||
     target.kind === 'fal' ||
     target.kind === 'wavespeed' ||
+    target.kind === 'lingke' ||
     target.kind === 'ark' ||
     requiresCompatibleKey(target.providerId, provider?.baseUrl ?? '');
   const hasKey = Boolean(provider && (provider.hasApiKey || provider.apiKey?.trim()));
@@ -499,7 +499,7 @@ export function resolveMappedOpenDesignModel(params: {
   if (
     isLocalVideoModelId(modelId) ||
     isLocalCodingAgentModel(modelId, node.data.providerId) ||
-    /^(?:fal:|wavespeed:)/i.test(modelId) ||
+    /^(?:fal:|wavespeed:|lingke:)/i.test(modelId) ||
     (node.data.providerId && !['atlascloud', 'opendesign-account'].includes(node.data.providerId)) ||
     (node.data.providerId === 'atlascloud' &&
       !modelId.startsWith('opendesign:') &&
@@ -590,7 +590,6 @@ export function evaluateNodeModelAvailability(
   }
 
   const signedIn = Boolean(accountStatus?.signedIn);
-  const confirmedSignedOut = accountStatus != null && !accountStatus.signedIn && !accountStatus.error;
   const odProvider = providers.find((p) => p.kind === 'opendesign-account');
   const odEnabled = signedIn && Boolean(odProvider?.enabled);
   const atlasHasApiKey = providers.some((p) => p.kind === 'atlascloud' && p.enabled && p.hasApiKey);
@@ -737,96 +736,15 @@ export function evaluateNodeModelAvailability(
     return { ready: true, catalogState };
   }
 
-  // 2. Explicit `opendesign:*` pinned models across audio, image, video, and text.
-  if (!explicitByok && modelId?.startsWith('opendesign:')) {
-    const modelLabel = currentModel?.displayName ?? modelId;
-    if (!signedIn) {
-      // Never falsely lock during cold-start bootstrap or transient account probe errors.
-      if (!confirmedSignedOut) {
-        return {
-          ready: true,
-          catalogState: accountStatus == null ? 'loading' : 'error',
-        };
-      }
-      return {
-        ready: false,
-        catalogState,
-        kind: 'account_sign_in_required',
-        requiresSignIn: true,
-        reason: isZh
-          ? `当前模型「${modelLabel}」需要登录 OpenDesign 账号后才能运行。`
-          : `Model "${modelLabel}" requires signing in to OpenDesign first.`,
-      };
-    }
-    if (odProvider && !odProvider.enabled) {
-      return {
-        ready: false,
-        catalogState,
-        kind: 'account_model_disabled',
-        suggestedModel: pickSuggestedModel({ includeByokFallback: true }),
-        reason: isZh
-          ? `当前模型「${modelLabel}」所属 OpenDesign 渠道已停用，请在设置中启用或切换其他可用模型。`
-          : `OpenDesign is disabled for model "${modelLabel}". Re-enable OpenDesign in Settings or switch to another model.`,
-      };
-    }
-    // Strictly distinguish loading / transient catalog error from confirmed unavailable.
-    if (catalogState !== 'ready') {
-      return { ready: true, catalogState };
-    }
-    const odEntry = models.find(
-      (m) =>
-        m.providerKind === 'opendesign-account' &&
-        m.modality === nodeModality &&
-        (m.id === modelId || m.aliases?.some((alias) => alias.toLowerCase() === modelId.toLowerCase())),
-    );
-    if (odEntry && !isModelAvailable(odEntry)) {
-      return {
-        ready: false,
-        catalogState: 'ready',
-        kind: 'account_model_disabled',
-        suggestedModel: pickSuggestedModel({ includeByokFallback: true }),
-        canSwitchWorkspace,
-        reason: isZh
-          ? `当前工作区中的模型「${odEntry.displayName}」暂不可用${odEntry.disabledReason ? `（${odEntry.disabledReason}）` : ''}。请切换为其他可用模型、切换有权限的工作区，或在设置里配置自带 Key。`
-          : `Model "${odEntry.displayName}" is currently unavailable in this workspace${odEntry.disabledReason ? ` (${odEntry.disabledReason})` : ''}. Switch to an available model, switch workspaces, or configure your own API key in Settings.`,
-      };
-    }
-    if (!odEntry) {
-      return {
-        ready: false,
-        catalogState: 'ready',
-        kind: 'account_model_not_in_catalog',
-        suggestedModel: pickSuggestedModel({ includeByokFallback: true }),
-        canSwitchWorkspace,
-        reason: isZh
-          ? `当前工作区的 OpenDesign 目录中不含模型「${modelLabel}」。可以换一个可用模型、切换有权限的工作区，或在设置里配置自带 Key。`
-          : `Model "${modelLabel}" is not available in the current OpenDesign workspace catalog. Switch to an available model, switch workspaces, or configure your own API key in Settings.`,
-      };
-    }
-    const declaresCapabilities =
-      odEntry.categories.length > 0 || (odEntry.supportedModes?.length ?? 0) > 0;
-    if (
-      nodeModality !== 'text' &&
-      declaresCapabilities &&
-      !openDesignModelSupportsRequest(odEntry, nodeModality, {
-        mode: node.data.mode,
-        audioTrackKind: node.data.audioTrackKind,
-        allowUnadvertisedImageModes: true,
-      })
-    ) {
-      const modeLabel = node.data.mode || node.data.audioTrackKind || nodeModality;
-      return {
-        ready: false,
-        catalogState: 'ready',
-        kind: 'account_model_mode_unsupported',
-        suggestedModel: pickSuggestedModel({ includeByokFallback: true, requireModeMatch: true }),
-        canSwitchWorkspace,
-        reason: isZh
-          ? `当前模型「${odEntry.displayName}」不支持「${modeLabel}」模式。可以换一个可用模型、切换模式，或在设置里配置自带 Key。`
-          : `Model "${odEntry.displayName}" does not support "${modeLabel}". Switch to a compatible model, change the mode, or configure your own API key in Settings.`,
-      };
-    }
-    return { ready: true, catalogState: 'ready' };
+  // Old projects keep their saved pins until the user chooses a replacement.
+  if (modelId?.startsWith('opendesign:') || node.data.providerId === 'opendesign-account') {
+    return {
+      ready: false,
+      catalogState,
+      kind: 'byok_model_unavailable',
+      suggestedModel: pickSuggestedModel({ includeByokFallback: true, requireModeMatch: true }),
+      reason: (isZh ? credentialsZh : credentialsEn).oldProvider,
+    };
   }
 
   // 3. Non-credential-gated model marked unavailable.
@@ -835,7 +753,7 @@ export function evaluateNodeModelAvailability(
     currentModel &&
       currentModel.providerKind !== 'opendesign-account' &&
       currentModel.providerKind !== 'local-video' &&
-      (['atlascloud', 'fal', 'wavespeed'].includes(currentModel.providerKind) ||
+      (['atlascloud', 'fal', 'wavespeed', 'lingke'].includes(currentModel.providerKind) ||
         (currentModel.providerKind === 'openai-compatible' &&
           (!currentModelDisabledReason || /API key/i.test(currentModelDisabledReason)) &&
           (!isByokProviderConfigured(currentModelProvider) ||
@@ -865,7 +783,7 @@ export function evaluateNodeModelAvailability(
       if (fallbackProvider.kind === 'atlascloud') {
         return { providerId: fallbackProvider.id, provider: fallbackProvider, kind: 'atlascloud', strictProvider: false };
       }
-      if (fallbackProvider.kind === 'fal' || fallbackProvider.kind === 'wavespeed') {
+      if (fallbackProvider.kind === 'fal' || fallbackProvider.kind === 'wavespeed' || fallbackProvider.kind === 'lingke') {
         return { providerId: fallbackProvider.id, provider: fallbackProvider, kind: fallbackProvider.kind, strictProvider: true };
       }
       if (fallbackProvider.kind === 'openai-compatible') {
@@ -881,6 +799,13 @@ export function evaluateNodeModelAvailability(
 
   if (!target || isByokProviderConfigured(target.provider)) {
     return { ready: true, catalogState };
+  }
+
+  if (target.kind === 'lingke') {
+    return {
+      ready: false, catalogState, kind: 'byok_model_unavailable',
+      reason: (isZh ? credentialsZh : credentialsEn).configureLingke,
+    };
   }
 
   if (odEnabled) {

@@ -1,18 +1,13 @@
 import React from 'react';
-import RiArrowRightUpLine from 'open-design-ui/icons/arrow-right-up-line';
 import RiCheckLine from 'open-design-ui/icons/check-line';
-import RiLockLine from 'open-design-ui/icons/lock-line';
-import RiLoginBoxLine from 'open-design-ui/icons/login-box-line';
 import RiSearchLine from 'open-design-ui/icons/search-line';
 import { Button } from 'open-design-ui/button';
 import { cn } from 'open-design-ui/cn';
 import { getModelPresentation } from '@shared/model-presentation';
 import { isModelAvailable } from '@shared/model-capabilities';
-import type { AccountStatus, ModelDescriptor, ModelModality, ProviderConfig } from '@shared/types';
+import type { ModelDescriptor, ModelModality } from '@shared/types';
 import { ModelAvatar } from '@/components/common/BrandIcons';
-import { AttributedOutboundLink } from '@/components/common/AttributedOutboundLink';
 import { modelKey } from '@/platform/models';
-import { hasConfiguredByokProvider, isPaidMultimodalPlan } from '@/utils/monetization';
 import type { VideoModelSelectionPlan } from './nodeModeSelection';
 
 export interface IncompatibleModelEntry {
@@ -32,14 +27,6 @@ interface DockModelPickerContentProps {
   localAgentModels?: ModelDescriptor[];
   currentModel?: ModelDescriptor;
   onSelectModel: (model: ModelDescriptor, plan?: VideoModelSelectionPlan) => void;
-  canLogin: boolean;
-  providers: ProviderConfig[];
-  accountStatus: AccountStatus | null;
-  pricing: boolean;
-  plan?: string;
-  upgradeEntryId: string;
-  onUpgradeEntryIdRotated: (nextEntryId: string) => void;
-  onSignIn: () => void;
   onOpenLocalH3Settings: () => void;
   onOpenLocalAgentsSettings?: () => void;
 }
@@ -56,14 +43,6 @@ export const DockModelPickerContent: React.FC<DockModelPickerContentProps> = ({
   localAgentModels = [],
   currentModel,
   onSelectModel,
-  canLogin,
-  providers,
-  accountStatus,
-  pricing,
-  plan,
-  upgradeEntryId,
-  onUpgradeEntryIdRotated,
-  onSignIn,
   onOpenLocalH3Settings,
   onOpenLocalAgentsSettings,
 }) => {
@@ -73,9 +52,6 @@ export const DockModelPickerContent: React.FC<DockModelPickerContentProps> = ({
     const meta = getModelPresentation(m);
     const summary = isZh ? meta.summaryZh : meta.summaryEn;
     const primaryTag = meta.tags[0];
-    const priceText =
-      m.priceLabel ??
-      (meta.powerCredits !== undefined ? `⚡ ${meta.powerCredits}` : undefined);
 
     return (
       <Button
@@ -119,7 +95,7 @@ export const DockModelPickerContent: React.FC<DockModelPickerContentProps> = ({
               {!available && m.disabledReason ? m.disabledReason : summary}
             </div>
           </div>
-          <span className="otv-sr-only">{m.id}</span>
+          <span className="otv-sr-only">{m.id.replace(/^lingke:/, '')}</span>
         </div>
 
         <div className="otv-model-row-right">
@@ -130,9 +106,6 @@ export const DockModelPickerContent: React.FC<DockModelPickerContentProps> = ({
           ) : (
             <>
               <div className="otv-model-row-meta">
-                {priceText && (
-                  <span className="otv-model-row-price">{priceText}</span>
-                )}
                 <span className="otv-model-row-eta">~{meta.etaLabel}</span>
               </div>
               {active && (
@@ -194,7 +167,7 @@ export const DockModelPickerContent: React.FC<DockModelPickerContentProps> = ({
               {note}
             </div>
           </div>
-          <span className="otv-sr-only">{m.id}</span>
+          <span className="otv-sr-only">{m.id.replace(/^lingke:/, '')}</span>
         </div>
 
         <div className="otv-model-row-right">
@@ -258,60 +231,6 @@ export const DockModelPickerContent: React.FC<DockModelPickerContentProps> = ({
           />
         </div>
       </div>
-
-      {canLogin && !hasConfiguredByokProvider(providers) && !accountStatus?.signedIn && (
-        <div
-          className="otv-model-banner otv-model-banner-signin"
-          data-testid="model-picker-signin-banner"
-        >
-          <span style={{ fontSize: 'var(--od-text-xs)', fontWeight: 500 }}>
-            {isZh ? '免配 Key 一键直连多模态托管模型' : 'Zero-key hosted multimodal models'}
-          </span>
-          <Button
-            type="button"
-            variant="primary"
-            size="sm"
-            icon={<RiLoginBoxLine size={11} aria-hidden="true" />}
-            onClick={onSignIn}
-          >
-            <span>{isZh ? '登录 OpenDesign' : 'Sign in'}</span>
-          </Button>
-        </div>
-      )}
-
-      {!hasConfiguredByokProvider(providers) &&
-        accountStatus?.signedIn &&
-        modelTab !== 'text' &&
-        pricing &&
-        !isPaidMultimodalPlan(plan) && (
-          <div
-            className="otv-model-banner otv-model-banner-upgrade"
-            data-testid="model-picker-upgrade-banner"
-          >
-            <span className="otv-muted otv-model-banner-label">
-              <RiLockLine size={11} aria-hidden="true" />
-              <span>
-                {isZh
-                  ? '托管图/视/音模型需 Go Plus 起解锁'
-                  : 'Hosted multimodal models require Go Plus+'}
-              </span>
-            </span>
-            <AttributedOutboundLink
-              targetKind="billing_plan"
-              hookId="model_picker_upgrade"
-              entryId={upgradeEntryId}
-              onEntryIdRotated={onUpgradeEntryIdRotated}
-              area="model_picker"
-              element="model_picker_upgrade"
-              recommendedPlan="plus"
-              variant="primary"
-              size="sm"
-              icon={<RiArrowRightUpLine size={11} aria-hidden="true" />}
-            >
-              <span>{isZh ? '升级 Plus' : 'Upgrade'}</span>
-            </AttributedOutboundLink>
-          </div>
-        )}
 
       <div className="otv-dock-popover-scroll">
         {hasAnyModels ? (
@@ -379,7 +298,7 @@ export const DockModelPickerContent: React.FC<DockModelPickerContentProps> = ({
             style={{ width: '100%', justifyContent: 'space-between', fontSize: 'var(--od-text-xs)' }}
             onClick={onOpenLocalAgentsSettings}
           >
-            <span>{isZh ? '本地 Coding Agent ($0)' : 'Local Coding Agents ($0)'}</span>
+            <span>{isZh ? '本地 Coding Agent' : 'Local Coding Agents'}</span>
             <span style={{ opacity: 0.75 }}>{isZh ? '去检测 / 配置 →' : 'Detect / Setup →'}</span>
           </Button>
         </div>
@@ -396,7 +315,7 @@ export const DockModelPickerContent: React.FC<DockModelPickerContentProps> = ({
             style={{ width: '100%', justifyContent: 'space-between', fontSize: 'var(--od-text-xs)' }}
             onClick={onOpenLocalH3Settings}
           >
-            <span>{isZh ? '本地免费 MiniMax H3 ($0/s)' : 'Local Free MiniMax H3 ($0/s)'}</span>
+            <span>{isZh ? '本地 MiniMax H3' : 'Local MiniMax H3'}</span>
             <span style={{ opacity: 0.75 }}>{isZh ? '去启动 / 查看进度 →' : 'Setup / Status →'}</span>
           </Button>
         </div>

@@ -260,7 +260,7 @@ export function LocalH3Card() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--od-space-8)', flexWrap: 'wrap' }}>
             <RiSlideshow3Line size={15} className="otv-accent-text" />
             <strong style={{ fontSize: 'var(--od-text-base, var(--otv-body-size))' }}>
-              {isZh ? '本地免费部署 MiniMax H3' : 'Local MiniMax H3 (Free)'}
+              {isZh ? '本地部署 MiniMax H3' : 'Local MiniMax H3'}
             </strong>
             {report && (
               <span
@@ -326,8 +326,8 @@ export function LocalH3Card() {
                 ? error
                 : isReadyRunning && localProvider
                   ? isZh
-                    ? `本地 MiniMax H3 推理引擎与完整权重已就绪并接入 ${BRAND.displayName}，可直接回画布免费生成视频。`
-                    : `Local MiniMax H3 engine and full weights are ready and connected to ${BRAND.displayName} — generate locally at $0.`
+                    ? `本地 MiniMax H3 推理引擎与完整权重已就绪并接入 ${BRAND.displayName}，可直接回画布生成视频。`
+                    : `Local MiniMax H3 engine and full weights are ready and connected to ${BRAND.displayName} — generate locally.`
                   : report
                     ? formatLocalH3Summary(report, summaryLocale)
                     : null}
@@ -528,13 +528,13 @@ export function LocalH3Card() {
               <>
                 本机暂未达到本地运行门槛（建议 <strong>NVIDIA &gt;= 8GB 显存 Compute 8.0+</strong> 或{' '}
                 <strong>Apple Silicon &gt;= 24GB 统一内存</strong>）。你可以直接使用云端{' '}
-                <code>minimax/h3-developer</code>（约 <strong>$0.015/s</strong>），无需本地部署。
+                <code>minimax/h3-developer</code>，无需本地部署。
               </>
             ) : (
               <>
                 This machine is below the recommended local threshold (<strong>NVIDIA &gt;= 8GB VRAM SM 8.0+</strong>{' '}
                 or <strong>Apple Silicon &gt;= 24GB unified RAM</strong>). You can seamlessly use cloud{' '}
-                <code>minimax/h3-developer</code> (<strong>$0.015/s</strong>) with zero local setup.
+                <code>minimax/h3-developer</code> with zero local setup.
               </>
             )}
           </div>

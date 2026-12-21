@@ -50,17 +50,15 @@ import type {
   AgentTurnActivity,
 } from '@shared/agent-types';
 import {
-  CANVAS_EDIT_DECLINED,
   describeAgentApproval,
   formatAgentToolSummary,
   formatConsumerAgentError,
   hasStreamingChoiceCardFence,
   isReadOnlyAgentTool,
   localizeAgentToolLabel,
-  stripStreamingChoiceCardFence,
+stripStreamingChoiceCardFence
 } from '@shared/agent-utils';
 import type { AgentMessage, AgentSession } from '@shared/types';
-import { BillingNotice } from '@/components/common/BillingNotice';
 import { useAppStore } from '@/store/useAppStore';
 import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
@@ -2141,9 +2139,7 @@ export const ExecutionTimeline = React.memo<ExecutionTimelineProps>(({
                     : 'Conversation paused'}
             </strong>
             <div className="otv-recovery-msg" title={formattedError.detail}>
-              {session.state === 'failed' && session.billing
-                ? <BillingNotice billing={session.billing} zh={isZh} />
-                : formattedError.summary}
+              {formattedError.summary}
             </div>
             <div className="otv-recovery-actions">
               <Button

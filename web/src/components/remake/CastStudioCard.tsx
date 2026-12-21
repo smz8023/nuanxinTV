@@ -167,7 +167,7 @@ export function CastStudioCard({
     { value: '', label: t.remake.launch.modelsDefault },
     ...imageModels.map((m) => ({
       value: m.id,
-      label: m.priceLabel ? `${m.displayName} (${m.priceLabel})` : m.displayName,
+      label: m.displayName,
     })),
   ];
 

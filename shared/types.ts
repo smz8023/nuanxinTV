@@ -1,6 +1,5 @@
 import type { AssetRef } from './asset-types.ts';
 import type { EditorSubtitleItem, SubtitleStyleKind } from './editor-subtitle.ts';
-export type { EditorSubtitleItem, SubtitleStyleKind } from './editor-subtitle.ts';
 import type { TelemetryPreferences } from './telemetry-consent.ts';
 import type {
   AgentApproval,
@@ -26,6 +25,7 @@ import type {
   UiLocale,
   UiThemeMode,
 } from './ui-preferences.ts';
+export type { EditorSubtitleItem, SubtitleStyleKind } from './editor-subtitle.ts';
 
 export * from './agent-types.ts';
 export * from './local-h3-types.ts';
@@ -588,8 +588,8 @@ export type ProviderKind =
   | 'openai-compatible'
   | 'fal'
   | 'wavespeed'
-  | 'local-video'
-  | 'local-agent';
+  | 'lingke'
+  | 'local-video' | 'local-agent';
 
 export interface ProviderConfig {
   credentialError?: 'KEYCHAIN_UNAVAILABLE' | 'API_KEY_UNREADABLE';

@@ -83,8 +83,8 @@ function boundaryOutcomeStep(boundary: SkillExecutionBoundary, isZh: boolean): s
         : 'Receive a complete plan and ready-to-use prompts with zero generation spend';
     case 'canvas-confirm':
       return isZh
-        ? '先在画布中搭好节点并给出费用预估，等你确认后再开始生成'
-        : 'Review the wired canvas nodes and cost estimate before confirming generation';
+        ? '先在画布中搭好节点，等你确认后再开始生成'
+        : 'Review the wired canvas nodes before confirming generation';
     case 'full-pipeline-confirm':
     default:
       return isZh

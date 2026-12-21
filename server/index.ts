@@ -16,11 +16,8 @@ import { desktopRuntimeConfig, type RuntimeConfigStore } from './signed-config/s
 import { defaultRuntimeConfig } from '../shared/runtime-config.ts';
 import { guardApiRequests, hasEmptyBody, localRequestPort, mediaType, peerSocket } from './request-guard.ts';
 import { monitorDesktopStalls, monitorHeap, watchDesktopParent } from './desktop-watchdog.ts';
-import { rechargeRoutes } from './recharge.ts';
 import { desktopPolicy, desktopConsentChanged, desktopFailure, desktopFault, desktopRequest, monitorDesktopFaults } from './desktop-diagnostics.ts';
 import { mountLazyVoice } from './lazy-voice.ts';
-import { goPricing } from './go-pricing.ts';
-import { getOpenTvPricingConfig } from './pricing-cms.ts';
 import { catalogQuery } from './providers/catalog-query.ts';
 import { desktopSecrets, KeychainUnavailableError } from './providers/desktop-secrets.ts';
 import { rendererPolicy } from './renderer-policy.ts';
@@ -35,9 +32,6 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { registerExamplePreviews, registerProductCovers } from './example-previews.ts';
-import { createLink } from './agent-models/link.ts';
-import { agentRoutes } from './agent-models/routes.ts';
-import { createAgentService } from './agent-models/service.ts';
 import { mcpArgs, REPO_ROOT } from './paths.ts';
 import { Hono, type Context } from 'hono';
 import { basePath } from 'hono/route';
@@ -50,7 +44,6 @@ import {
   healthVersion,
   type DiagnosticSubsystems,
 } from './diagnostics.ts';
-import { OPENTV_STARS_REPOSITORY, readGithubStars } from './github-stars.ts';
 import { optimizeNodePrompt, translateNodePrompt } from './prompt-optimizer.ts';
 import { withApiEnvironment } from '../shared/api-environment.ts';
 import { markDownstreamStale } from '../shared/canvas-graph.ts';
@@ -127,7 +120,6 @@ import { hostedApiPrefix, standaloneApiPrefix } from '../shared/api-prefix.ts';
 import { assetResponse, serializeAssets } from './asset-response.ts';
 import { isSafeRelativeAssetPath } from '../shared/asset-urls.ts';
 import { storedAsset } from './projects/asset-paths.ts';
-import { computeUsageAnalytics } from './projects/analytics.ts';
 import { exportProjectZip, importProjectZip, MAX_ARCHIVE_BYTES, streamProjectZip } from './projects/archive.ts';
 import { extractProjectEntities } from './projects/entities.ts';
 import {
@@ -160,7 +152,6 @@ import {
 import { isModelAvailable } from '../shared/model-capabilities.ts';
 import { currentTextTarget } from './agents/text-target.ts';
 import { VideoRecoveryAccessError } from './providers/errors.ts';
-import { cancelPendingLogin, getCachedAccountUserId } from './providers/opendesign.ts';
 import { SkillStore, SkillStoreError, type SkillStoreOptions } from './skills/store.ts';
 import {
   ALLOWED_SKILL_TEXT_EXTENSIONS,
@@ -210,6 +201,8 @@ const STATIC_MIME_TYPES: Record<string, string> = {
 };
 
 export interface ServerOptions {
+  studioLogin?: boolean;
+  studioMember?: boolean;
   jobLimits?: JobLimits;
   // Standalone owns the entire local store. A hosted adapter must supply
   // authorization before sharing a backend between users.
@@ -329,10 +322,13 @@ export async function createServer(
   const env = process.env;
   const desktopApp = env.OPENTV_DESKTOP_APP === '1';
   const apiToken = desktopApp ? sessionToken() : undefined;
-  const mcpToken = desktopApp ? sessionToken() : undefined;
+  const mcpToken = desktopApp || options.studioLogin ? sessionToken() : undefined;
   const templateStore = new TemplateStore(options.templatesPath, options.prismCatalog);
   const runtime = options.canAccessProject ? undefined : options.runtimeConfig ?? desktopRuntimeConfig();
-  const config = () => runtime?.current() ?? defaultRuntimeConfig;
+  const config = () => {
+    const current = runtime?.current() ?? defaultRuntimeConfig;
+    return { ...current, featureFlags: { ...current.featureFlags, pricingPageEnabled: false } };
+  };
   const skillStore =
     options.skillStore ??
     new SkillStore({
@@ -355,7 +351,7 @@ export async function createServer(
 
   const tracker = new OpenTvTracker({
     configFilePath: providers.configPath, configDir: path.dirname(providers.configPath),
-    getUserId: getCachedAccountUserId, ...options.tracking,
+    getUserId: () => null, ...options.tracking,
   });
   const readPublicOrigin = () => process.env.OPENTV_PUBLIC_ORIGIN?.trim().replace(/\/+$/, '');
   const isDirectLoopback = (req: Request) => !['x-forwarded-for', 'x-forwarded-host', 'forwarded'].some((h) => req.headers.has(h));
@@ -367,7 +363,7 @@ export async function createServer(
     try {
       const attribution = extractRequestTrackingContext(request);
       if (!tracker.isActive() || attribution.dnt) return { trackingContext: attribution };
-      const userId = (options.tracking?.getUserId ?? getCachedAccountUserId)() ?? null;
+      const userId = options.tracking?.getUserId?.() ?? null;
       const ctx = { ...attribution, userId };
       return {
         trackingContext: ctx,
@@ -411,6 +407,7 @@ export async function createServer(
   let failedMcpHosts: string[] = [];
   let newMcpHosts: string[] = [];
   const agentRuntime = new AgentRuntime({
+    studioRole: options.studioMember ? 'member' : options.studioLogin ? 'owner' : undefined,
     autoDetect,
     projectStore: store,
     providers,
@@ -431,8 +428,13 @@ export async function createServer(
     () => !extractRequestTrackingContext(c.req.raw).dnt && tracker.isActive(), next)));
   if (apiToken) app.use(standaloneApiPrefix + '/*', apiSession(apiToken));
   if (mcpToken) app.use('/mcp', mcpSession(mcpToken));
+  const access = options.studioLogin
+    ? await (await import('./studio/access.ts')).studioAccess(path.join(path.dirname(providers.configPath), 'access'), env)
+    : undefined;
+  if (access) app.use('*', access.middleware);
   // Also covers /api/opentv and the independently mounted billing and remake routes.
-  app.use(standaloneApiPrefix + '/*', guardApiRequests(!!options.canAccessProject, options.trustedOrigins));
+  app.use(standaloneApiPrefix + '/*', guardApiRequests(!!options.canAccessProject || !!access?.publicOrigin,
+    access?.publicOrigin ? [access.publicOrigin] : options.trustedOrigins));
   const { markPending, proxyPending } = deferDesktopNetwork(app, options.initialProxy, () => http.signal);
   const api = new Hono();
 
@@ -468,15 +470,10 @@ export async function createServer(
     });
   });
 
-  const agentModels = createAgentService({
-    link: createLink(() => providers.getAgentLinkProfile()),
-  });
   const maintenance = startupMaintenance(store, options.enableWatcher === false ? undefined : watcher,
-    options.jobLimits?.tempRoot, () => agentModels.recover());
+    options.jobLimits?.tempRoot, () => Promise.resolve());
   // Embedded users of createServer can call app.request without ever listening.
   if (!desktopApp) await maintenance.start();
-  api.use('/agent-models/*', async (_, next) => { await maintenance.recoverOnce(); await next(); });
-  api.route('/agent-models', agentRoutes(agentModels));
 
   // Global error handler
   app.onError((err, c) => {
@@ -560,14 +557,6 @@ export async function createServer(
       projectsDir: store.projectsRoot,
       ...media,
     });
-  });
-
-  api.get('/github-stars', async (c) => {
-    const data = await readGithubStars();
-    if (!data) {
-      return c.json({ repository: OPENTV_STARS_REPOSITORY, stars: null, available: false });
-    }
-    return c.json(data);
   });
 
   api.get('/tracking/config', (c) => {
@@ -701,6 +690,7 @@ export async function createServer(
       tags?: string[];
     };
 
+    if (options.canAccessProject && body.rootDir) return c.json({ error: 'Local folders unavailable' }, 403);
     const result = body.rootDir?.trim()
       ? await store.linkFolder(body.rootDir.trim(), {
           name: body.name,
@@ -1544,7 +1534,7 @@ export async function createServer(
     const expected = c.req.header('X-OpenTV-Account-Scope');
     if (expected) {
       const accountChanged = () =>
-        c.json({ code: 'account_changed', error: 'OpenDesign account changed. Check the account before running again.' }, 409);
+        c.json({ code: 'account_changed', error: 'Reload the local workspace before running again.' }, 409);
       try {
         if (expected !== ((await providers.getAccountStatus()).accountScope ?? 'local')) {
           return accountChanged();
@@ -1564,7 +1554,7 @@ export async function createServer(
       await providers.withWorkflowAccount(expected, next);
     } catch (err) {
       if (err instanceof MissingProviderCredentialsError) {
-        return c.json({ code: 'account_changed', error: 'OpenDesign account changed. Check the account before running again.' }, 409);
+        return c.json({ code: 'account_changed', error: 'Reload the local workspace before running again.' }, 409);
       }
       throw err;
     }
@@ -2411,11 +2401,6 @@ export async function createServer(
     }, 201);
   });
 
-  api.get('/analytics/usage', async (c) => {
-    const summary = await computeUsageAnalytics(store);
-    return c.json({ summary });
-  });
-
   // ==================== MATERIALS ====================
 
   api.get('/materials', async (c) => {
@@ -2477,78 +2462,6 @@ export async function createServer(
   api.get('/models', async (c) => {
     const { models, warnings } = await providers.listModelsWithWarnings(catalogQuery(c.req));
     return c.json({ models, ...(warnings.length > 0 ? { warnings } : {}) });
-  });
-
-  api.post('/models/estimate', async (c) => {
-    try {
-      const costUsd = await providers.estimateMediaCostUsd(await c.req.json(), c.req.header('X-OpenTV-Account-Scope'));
-      return c.json({ costUsd: costUsd ?? null });
-    } catch {
-      return c.json({ costUsd: null, error: 'estimate_unavailable' });
-    }
-  });
-
-  api.get('/account/status', async (c) => {
-    c.header('Cache-Control', 'no-store');
-    const refresh = c.req.query('refresh') === 'true';
-    const account = await providers.getAccountStatus(refresh);
-    await agentRuntime.refreshAgentAccount();
-    return c.json({ account });
-  });
-
-  api.get('/account/balance', async (c) => {
-    c.header('Cache-Control', 'no-store');
-    return c.json({ availableUsd: await providers.getAccountBalanceUsd(c.req.header('X-OpenTV-Account-Scope')) });
-  });
-
-  api.post('/account/login', async (c) => {
-    const body = (await c.req.json().catch(() => ({}))) as {
-      hookId?: unknown;
-      entryId?: unknown;
-      entryOccurredAt?: unknown;
-    };
-    const ctx = extractRequestTrackingContext(c.req.raw);
-    const account = await providers.startAccountLogin({
-      attribution: {
-        hookId: typeof body.hookId === 'string' ? body.hookId : undefined,
-        entryId: typeof body.entryId === 'string' ? body.entryId : undefined,
-        entryOccurredAt:
-          typeof body.entryOccurredAt === 'string' ? body.entryOccurredAt : undefined,
-      },
-      onFinish: (record) => {
-        tracker.trackAccountSignInFinished({
-          ...record,
-          ctx,
-        });
-      },
-    });
-    return c.json({ account });
-  });
-
-  api.post('/account/login/cancel', async (c) => {
-    const body = await c.req.json<{ loginId?: unknown }>().catch(() => null);
-    const loginId = body?.loginId;
-    if (typeof loginId !== 'string' || !loginId.trim()) return c.json({ error: 'Missing login ID' }, 400);
-    await cancelPendingLogin(loginId);
-    return c.json({ ok: true });
-  });
-
-  api.post('/account/logout', async (c) => {
-    // Stop dispatch synchronously, even while the account CLI is still logging out.
-    agentRuntime.invalidateAccountTurns();
-    const account = await providers.logoutAccount();
-    return c.json({ account });
-  });
-
-  api.post('/account/workspace', async (c) => {
-    const body = (await c.req.json().catch(() => ({}))) as { workspaceId?: unknown };
-    const workspaceId = typeof body.workspaceId === 'string' ? body.workspaceId.trim() : '';
-    if (!workspaceId) {
-      return c.json({ error: 'workspaceId is required.' }, 400);
-    }
-    agentRuntime.invalidateAccountTurns();
-    const account = await providers.setActiveOpenDesignWorkspace(workspaceId);
-    return c.json({ account });
   });
 
   // ==================== SCULTA 3D ENGINE ====================
@@ -3572,19 +3485,6 @@ export async function createServer(
     if (c.req.query('wake') === '1') await runtime?.refresh();
     return c.json(config());
   });
-  app.use(standaloneApiPrefix + '/billing/*', async (c, next) => {
-    const unavailable = () => c.json({ error: 'wallet_unavailable' }, 503, { 'Cache-Control': 'no-store' });
-    if (!config().featureFlags.pricingPageEnabled) return unavailable();
-    await next();
-    // Hono has finalized the downstream response. Replace it to withhold an in-flight intent.
-    if (!config().featureFlags.pricingPageEnabled) c.res = unavailable();
-  });
-  app.route(standaloneApiPrefix + '/billing', rechargeRoutes(() => providers.getAccountStatus()));
-  api.get('/pricing/go', async c => c.json(await goPricing()));
-  api.get('/pricing/config', async c => {
-    c.header('Cache-Control', 'no-store');
-    return c.json(await getOpenTvPricingConfig({ locale: c.req.query('locale'), onFailure: failure('pricing_sync') }));
-  });
   app.route(standaloneApiPrefix, api);
   app.route(hostedApiPrefix, api);
   // Keep the transcribe handler after the API wildcard so the guard sees its registered route last.
@@ -3834,7 +3734,7 @@ export async function createServer(
     const closeWatcher = Promise.all([maintenance.drain(), stopped]).finally(() => watcher.closeAll());
     cancelLocalH3(providers);
     const clearState = shouldWriteRuntimeState && clearRuntimeStateIfOwned(process.pid, runtimeStatePath).catch(() => undefined);
-    const results = await Promise.allSettled([closeWatcher, clearState, cancelPendingLogin(), runtime?.close(), stopLocalModelProcesses(),
+    const results = await Promise.allSettled([access?.close(), closeWatcher, clearState, runtime?.close(), stopLocalModelProcesses(),
       children.close(), jobs.close(stopped), agentRuntime.close(), waitForStartupMcpReady(startupMcpReady)]);
     await providers.drainWrites();
     await tracker.shutdown(Math.max(1, Math.ceil(deadline - performance.now())));
@@ -3883,7 +3783,7 @@ if (entryArg && path.resolve(entryArg) === path.resolve(__filename)) {
   const env = process.env;
   const embedded = env.OPENTV_HOST === 'dsh' && !desktop;
   // A DSH panel does not own the desktop's discovery file or installed hosts.
-  const starting = startServer({ initialProxy, writeRuntimeState: !embedded });
+  const starting = startServer({ initialProxy, studioLogin: !desktop && !embedded, writeRuntimeState: !embedded });
   const desktopShutdown = desktop
     ? watchDesktopParent(async () => (await starting).close(), () => {
       void starting.then(handle => handle.watcher.refresh(), () => {});

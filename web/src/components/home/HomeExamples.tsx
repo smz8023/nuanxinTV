@@ -26,7 +26,6 @@ export function HomeExamples({ prompt, inputRef, example, busy }: HomeExamplesPr
     { id: 'comic-drama', ...t.quickPills.comicDrama },
     { id: 'product-promo', ...t.quickPills.productPromo },
     { id: 'xianxia-opening', ...t.quickPills.xianxiaOpening },
-    { id: 'low-cost-video', ...t.quickPills.lowCostVideo },
   ];
 
   return (

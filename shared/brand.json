@@ -1,8 +1,8 @@
 {
   "brand": {
-    "displayName": "OpenTV",
-    "candidateDisplayName": "OpenTV Candidate",
-    "shortName": "OpenTV",
+    "displayName": "暖心TV",
+    "candidateDisplayName": "暖心TV Candidate",
+    "shortName": "暖心TV",
     "slug": "opentv",
     "artifactPrefix": "OpenTV",
     "websiteUrl": "https://opendesign.tv",

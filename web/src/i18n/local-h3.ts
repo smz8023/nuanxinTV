@@ -87,7 +87,7 @@ const LOCAL_H3_SYSTEM_REQUIREMENTS: Record<Locale, LocalH3SystemRequirementsCopy
       },
     ],
     cloudNote:
-      '低配独显（最低 4 GB 内存 + 6 GB 显存，NVIDIA / AMD / Intel Vulkan）可使用 h3-ncnn-vulkan 跑原版非量化 MiniMax H3；无独显或磁盘不足可直接使用云端 minimax/h3-developer（约 $0.015/s）。',
+      '低配独显（最低 4 GB 内存 + 6 GB 显存，NVIDIA / AMD / Intel Vulkan）可使用 h3-ncnn-vulkan 跑原版非量化 MiniMax H3；无独显或磁盘不足可直接使用云端 minimax/h3-developer。',
   },
   'en-US': {
     title: 'System Requirements',
@@ -138,7 +138,7 @@ const LOCAL_H3_SYSTEM_REQUIREMENTS: Record<Locale, LocalH3SystemRequirementsCopy
       },
     ],
     cloudNote:
-      'Low-VRAM Vulkan GPUs (from 4 GB RAM + 6 GB VRAM across NVIDIA/AMD/Intel) can run unquantized BF16 MiniMax H3 via h3-ncnn-vulkan; without a GPU or SSD space, use cloud minimax/h3-developer (~$0.015/s).',
+      'Low-VRAM Vulkan GPUs (from 4 GB RAM + 6 GB VRAM across NVIDIA/AMD/Intel) can run unquantized BF16 MiniMax H3 via h3-ncnn-vulkan; without a GPU or SSD space, use cloud minimax/h3-developer.',
   },
   'ja-JP': {
     title: 'システム要件',
@@ -189,7 +189,7 @@ const LOCAL_H3_SYSTEM_REQUIREMENTS: Record<Locale, LocalH3SystemRequirementsCopy
       },
     ],
     cloudNote:
-      '4 GB RAM + 6 GB VRAM 以上の Vulkan GPU（NVIDIA/AMD/Intel）なら h3-ncnn-vulkan で非量子化 MiniMax H3 をローカル実行可能。非対応環境ではクラウド版 minimax/h3-developer（約 $0.015/秒）を利用できます。',
+      '4 GB RAM + 6 GB VRAM 以上の Vulkan GPU（NVIDIA/AMD/Intel）なら h3-ncnn-vulkan で非量子化 MiniMax H3 をローカル実行可能。非対応環境ではクラウド版 minimax/h3-developerを利用できます。',
   },
   'ko-KR': {
     title: '시스템 요구 사항',
@@ -240,7 +240,7 @@ const LOCAL_H3_SYSTEM_REQUIREMENTS: Record<Locale, LocalH3SystemRequirementsCopy
       },
     ],
     cloudNote:
-      '4 GB RAM + 6 GB VRAM 이상 Vulkan GPU(NVIDIA/AMD/Intel)는 h3-ncnn-vulkan으로 비양자화 BF16 MiniMax H3를 로컬 실행할 수 있으며, 미지원 환경에서는 클라우드 minimax/h3-developer(약 $0.015/초)를 사용할 수 있습니다.',
+      '4 GB RAM + 6 GB VRAM 이상 Vulkan GPU(NVIDIA/AMD/Intel)는 h3-ncnn-vulkan으로 비양자화 BF16 MiniMax H3를 로컬 실행할 수 있으며, 미지원 환경에서는 클라우드 minimax/h3-developer를 사용할 수 있습니다.',
   },
 };
 
@@ -422,8 +422,8 @@ export function formatLocalH3Summary(
         : `${appleDesc} with native Metal h3.c + weights ready — click Connect to generate locally.`;
     case 'apple_h3c_low_disk':
       return isZh
-        ? `${appleDesc}支持原生 Metal h3.c 推理引擎。注意：MiniMax-H3 FL2VA 完整权重约需 135 GB 磁盘空间（当前剩余 ${hw.freeDiskGb} GB — 可选择外接 SSD 上的模型文件夹，或改用云端 MiniMax H3，$0.015/s）。`
-        : `${appleDesc} supports native Metal h3.c. Note: MiniMax-H3 FL2VA weights require ~135 GB SSD (${hw.freeDiskGb} GB free — choose a model folder on an external SSD or cloud MiniMax H3 at $0.015/s).`;
+        ? `${appleDesc}支持原生 Metal h3.c 推理引擎。注意：MiniMax-H3 FL2VA 完整权重约需 135 GB 磁盘空间（当前剩余 ${hw.freeDiskGb} GB — 可选择外接 SSD 上的模型文件夹，或改用云端 MiniMax H3）。`
+        : `${appleDesc} supports native Metal h3.c. Note: MiniMax-H3 FL2VA weights require ~135 GB SSD (${hw.freeDiskGb} GB free — choose a model folder on an external SSD or cloud MiniMax H3).`;
     case 'apple_h3c_recommended':
       return isZh
         ? `${appleDesc}支持原生 Metal h3.c 推理引擎，推荐使用原生 Metal h3.c（无界面 C 命令行引擎，无需安装额外客户端）。`
@@ -443,8 +443,8 @@ export function formatLocalH3Summary(
           ? nvidiaDesc
           : `${hw.gpuName || (hw.gpuVendor === 'amd' ? 'AMD Radeon GPU' : 'Intel GPU')}${hw.vramGb !== undefined ? (isZh ? `（${hw.vramGb} GB 显存）` : ` (${hw.vramGb} GB VRAM)`) : ''}`;
       return isZh
-        ? `${gpuDesc}支持低配 Vulkan 引擎 h3-ncnn-vulkan（4 GB 内存 + 6 GB 显存即可跑非量化 BF16，无需 Python/CUDA）。注意：权重约需 131 GB SSD（当前剩余 ${hw.freeDiskGb} GB — 可选择外接 SSD，或改用云端 MiniMax H3，$0.015/s）。`
-        : `${gpuDesc} supports low-VRAM h3-ncnn-vulkan (unquantized BF16 from 4 GB RAM + 6 GB VRAM, no Python/CUDA). Note: weights require ~131 GB SSD (${hw.freeDiskGb} GB free — choose an external SSD or cloud MiniMax H3 at $0.015/s).`;
+        ? `${gpuDesc}支持低配 Vulkan 引擎 h3-ncnn-vulkan（4 GB 内存 + 6 GB 显存即可跑非量化 BF16，无需 Python/CUDA）。注意：权重约需 131 GB SSD（当前剩余 ${hw.freeDiskGb} GB — 可选择外接 SSD，或改用云端 MiniMax H3）。`
+        : `${gpuDesc} supports low-VRAM h3-ncnn-vulkan (unquantized BF16 from 4 GB RAM + 6 GB VRAM, no Python/CUDA). Note: weights require ~131 GB SSD (${hw.freeDiskGb} GB free — choose an external SSD or cloud MiniMax H3).`;
     }
     case 'vulkan_h3ncnn_recommended': {
       const gpuDesc =
@@ -473,8 +473,8 @@ export function formatLocalH3Summary(
               ? `${hw.cpuModel || hw.arch}（${hw.totalRamGb} GB 内存，无 CUDA 显卡）`
               : `${hw.cpuModel || hw.arch} (${hw.totalRamGb} GB RAM, no CUDA GPU)`;
       return isZh
-        ? `${hwDesc}暂未达到本地推荐运行门槛（需 NVIDIA >= 8 GB 显存 Compute 8.0+ 或 Apple Silicon >= 24 GB 统一内存），建议直接使用 ${BRAND.displayName} 云端 MiniMax H3（minimax/h3-developer，$0.015/s）。`
-        : `${hwDesc} is below the recommended local threshold (NVIDIA >= 8GB VRAM Compute 8.0+ or Apple Silicon >= 24GB unified RAM). Use ${BRAND.displayName} cloud MiniMax H3 (minimax/h3-developer at $0.015/s) instead.`;
+        ? `${hwDesc}暂未达到本地推荐运行门槛（需 NVIDIA >= 8 GB 显存 Compute 8.0+ 或 Apple Silicon >= 24 GB 统一内存），建议直接使用 ${BRAND.displayName} 云端 MiniMax H3（minimax/h3-developer）。`
+        : `${hwDesc} is below the recommended local threshold (NVIDIA >= 8GB VRAM Compute 8.0+ or Apple Silicon >= 24GB unified RAM). Use ${BRAND.displayName} cloud MiniMax H3 (minimax/h3-developer) instead.`;
     }
   }
 }

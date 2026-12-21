@@ -2,22 +2,16 @@ import { KEY_REQUIRED_PRESETS } from './compatible-provider.ts';
 import { DEFAULT_MODEL_BY_MODALITY } from './model-defaults.ts';
 import { atlasUpscaler } from './atlas-upscaler.ts';
 import { canUseBuiltInVoice, speechSelection, type SpeechData } from './speech-selection.ts';
+import { LINGKE_H3, LINGKE_MODEL_PREFIX, lingkeModel } from './lingke.ts';
 import type {
-  AspectRatio,
-  CanvasNodeData,
-  ModelDescriptor,
-  ModelModality,
-  ModelOutputProfile,
-  NodeType,
-  ProviderConfig,
+  AspectRatio, CanvasNodeData, ModelDescriptor, ModelModality, ModelOutputProfile, NodeType, ProviderConfig,
 } from './types.ts';
-
 export { getSpeechVoices, resolveSpeechVoice, speechVoiceState, speechVoiceLabel } from './speech-voices.ts';
 
 const DEFAULT_VIDEO_DURATIONS = [4, 5, 8, 10];
 const DEFAULT_VIDEO_RESOLUTIONS = ['480p', '720p', '1080p'];
 const DEFAULT_IMAGE_RESOLUTIONS = ['1K', '2K', '4K'];
-export const NODE_RESOLUTIONS = ['480p', '720p', '1080p', '1k', '1.5k', '2k', '3k', '4k', '1K', '1.5K', '2K', '3K', '4K'] as const;
+export const NODE_RESOLUTIONS = ['480p', '720p', '768p', '1080p', '1k', '1.5k', '2k', '3k', '4k', '1K', '1.5K', '2K', '3K', '4K'] as const;
 const DEFAULT_ASPECT_RATIOS: AspectRatio[] = ['auto', '9:16', '16:9', '1:1'];
 const COMMON_ASPECT_ORDER = ['auto', '9:16', '16:9', '1:1', '3:4', '4:3', '2:3', '3:2', '4:5', '5:4', '21:9', '9:21'];
 
@@ -28,6 +22,7 @@ export function isModelAvailable(
 }
 
 const EXCLUSIVE_FRAME_MODELS = new Map([
+  [LINGKE_H3, 'MiniMax H3'],
   ['opendesign:happywan', 'HappyWan'],
   ['alibaba/happywan/image-to-video', 'HappyWan'],
   ['opendesign:magi-2', 'Magi-2'],
@@ -1037,7 +1032,7 @@ function hasCredentialedNonAtlasProvider(
     const matchesProvider = p.id ? p.id === model.providerId : p.kind === model.providerKind;
     if (!matchesProvider) return false;
     if (p.kind === 'local-video') return true;
-    if (p.kind === 'fal' || p.kind === 'wavespeed') {
+    if (p.kind === 'fal' || p.kind === 'wavespeed' || p.kind === 'lingke') {
       return Boolean(p.hasApiKey || p.apiKey?.trim());
     }
     if (p.kind === 'openai-compatible') {
@@ -1077,6 +1072,11 @@ export function selectMediaModel(
   const atlasHasKey = providers.some(
     (p) => p.kind === 'atlascloud' && p.enabled && Boolean(p.hasApiKey || p.apiKey?.trim()),
   );
+  // Preserve the user's billing choice even while the catalog loads or the key is missing.
+  if ((modality === 'video' || modality === 'audio') && preferred?.startsWith(LINGKE_MODEL_PREFIX)) {
+    const model = models.find(m => m.id === preferred && m.providerKind === 'lingke' && m.modality === modality);
+    return model ?? { ...lingkeModel(preferred.slice(LINGKE_MODEL_PREFIX.length), { modality }), available: false };
+  }
   const allModalityModels = models.filter((m) => m.modality === modality);
   const availablePool = allModalityModels.filter(isModelAvailable);
   const normalizedMode = (mode ?? '').trim().toLowerCase();

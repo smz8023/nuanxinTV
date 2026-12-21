@@ -11,7 +11,7 @@ function iconControl(target: EventTarget | null, keyboard = false) {
   if (clipped && clipped.scrollWidth > clipped.clientWidth) return clipped;
   // A labeled button can provide supplementary help for both keyboard and pointer users.
   if (control.matches('button[aria-description]')) return control;
-  if (control.matches('[data-odui-component="icon-button"], [data-odui-component="avatar"], .otv-github-stars')) return control;
+  if (control.matches('[data-odui-component="icon-button"], [data-odui-component="avatar"]')) return control;
   if (!control.hasAttribute('data-icon-tooltip') && !control.querySelector('svg')) return null;
   // Responsive labels can stay in the DOM while hidden. A visible count alone isn't a label.
   const text = control.innerText?.trim();

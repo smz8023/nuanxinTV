@@ -310,7 +310,7 @@ export const AllToolsDrawer: React.FC = () => {
     const vid1 = addNode('video', {
       position: { x: 760, y: 80 },
       data: {
-        label: isZh ? '动态片段 1 (H3 $0.015/s)' : 'Motion Clip 1',
+        label: isZh ? '动态片段 1 (H3)' : 'Motion Clip 1',
         model: 'minimax/h3-developer/image-to-video',
         mode: 'image-to-video',
         durationSec: 5,
@@ -374,7 +374,7 @@ export const AllToolsDrawer: React.FC = () => {
         {
           id: 'upscale',
           title: isZh ? '高清放大' : 'HD Upscale',
-          desc: isZh ? '图片/视频画质超分重构 ($0.01)' : 'Image & video upscaling ($0.01)',
+          desc: isZh ? '图片/视频画质超分重构' : 'Image & video upscaling',
           icon: <GenerationModeIcon mode="upscale" size={16} />,
           keywords: 'upscale hd 超分 放大',
           onClick: spawnUpscale,
@@ -390,7 +390,7 @@ export const AllToolsDrawer: React.FC = () => {
         {
           id: 'extend',
           title: isZh ? '视频续写' : 'Video Extend',
-          desc: isZh ? '延续镜头动作与景别扩展时长 (HappyWan)' : 'Extend shot seamlessly ($0.045/s)',
+          desc: isZh ? '延续镜头动作与景别扩展时长 (HappyWan)' : 'Extend shot seamlessly',
           icon: <GenerationModeIcon mode="video-extend" size={16} />,
           keywords: 'extend video continue happywan 续写 延长 视频 原片',
           onClick: spawnVideoExtend,
@@ -398,7 +398,7 @@ export const AllToolsDrawer: React.FC = () => {
         {
           id: 'lipsync',
           title: isZh ? '口型同步 (Lip-Sync)' : 'Lip-Sync Dialogue',
-          desc: isZh ? '人物视频 + 配音音轨精准对口型 ($0.013)' : 'Sync mouth motion to speech ($0.013)',
+          desc: isZh ? '人物视频 + 配音音轨精准对口型' : 'Sync mouth motion to speech',
           icon: <GenerationModeIcon mode="lipsync" size={16} />,
           keywords: 'lipsync veed 口型 对口型 配音',
           onClick: spawnLipSync,
@@ -467,7 +467,7 @@ export const AllToolsDrawer: React.FC = () => {
         {
           id: 'short-drama',
           title: isZh ? '短剧一键成片' : 'One-Click Short Drama',
-          desc: isZh ? '剧本 -> 9:16 关键帧 -> H3 $0.015/s -> 配音合成' : '9:16 drama pipeline with 1/10-cost models',
+          desc: isZh ? '剧本 -> 9:16 关键帧 -> H3 -> 配音合成' : '9:16 drama pipeline with video models',
           icon: <RiMovieAiLine size={16} aria-hidden="true" />,
           keywords: 'short drama 9:16 短剧 成片',
           onClick: () => spawnDramaPipeline('short'),

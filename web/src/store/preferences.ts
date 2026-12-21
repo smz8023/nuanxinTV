@@ -1,3 +1,4 @@
+import { privateKey, studioSpace } from '../platform/studioSpace.ts';
 import manifest from '../../../packages/opentv/open-design.json' with { type: 'json' };
 import {
   LEGACY_STORAGE_PREFIXES,
@@ -25,7 +26,7 @@ function legacyCandidateKeys(key: string): string[] {
 }
 
 export function localPreferences(storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> & { length?: number }): Preferences {
-  const physical = (key: string) => storagePrefix + key;
+  const physical = (key: string) => privateKey(storagePrefix + key);
   // Keep user and workspace identifiers out of physical storage keys. Read the
   // current record on each write so another tab's drafts are preserved.
   const draftRecord = physical('homeDrafts');
@@ -61,7 +62,7 @@ export function localPreferences(storage?: Pick<Storage, 'getItem' | 'setItem' |
       if (key.startsWith('homeDraft.')) return readDrafts().get(key) ?? null;
       const target = getStorage();
       const value = target.getItem(physical(key));
-      if (value !== null) return value;
+      if (value !== null || studioSpace) return value;
       for (const legacy of legacyCandidateKeys(key)) {
         const old = target.getItem(legacy);
         if (old !== null) {

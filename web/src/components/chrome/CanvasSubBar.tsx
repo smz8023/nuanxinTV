@@ -709,7 +709,7 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
                 <div>{order.workspaceId || videoCopy.original} · {order.taskId}</div>
                 <div>
                   {order.status === 'pending' ? pendingOrderNotice(videoCopy, order.waitTimedOut) : videoCopy.ready}
-                  {order.actualCostUsd !== undefined && ` · $${order.actualCostUsd}`}{order.supersededBy && ` · ${videoCopy.superseded}`}
+                  {order.supersededBy && ` · ${videoCopy.superseded}`}
                 </div>
                 <Button
                   type="button"
@@ -857,7 +857,6 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
                     {j.videoTask && (
                       <span style={{ fontSize: 'var(--od-text-xs)', overflowWrap: 'anywhere' }}>
                         {j.videoTask.workspaceId || videoCopy.original} · {j.videoTask.taskId}
-                        {j.videoTask.actualCostUsd !== undefined && ` · $${j.videoTask.actualCostUsd}`}
                         {!isQueuedRow && j.videoTask.status === 'pending' && !j.finishedAt && ` · ${videoCopy.cancelRisk}`}
                       </span>
                     )}

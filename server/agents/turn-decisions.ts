@@ -6,6 +6,7 @@ type Decision = { key: string; value: string; messageId: string };
 const media = ['image', 'video', 'audio'] as const;
 const providerNames = new Map([
   ['atlascloud', 'atlascloud'], ['opendesign', 'opendesign-account'], ['opendesign-account', 'opendesign-account'],
+  ['lingke', 'lingke'],
   ['fal', 'fal'], ['fal.ai', 'fal'], ['wavespeed', 'wavespeed'], ['wavespeedai', 'wavespeed'],
   ['openai', 'openai'], ['openrouter', 'openrouter'], ['gemini', 'gemini'], ['local-minimax-h3', 'local-minimax-h3'],
 ]);
@@ -87,7 +88,7 @@ export function resolveTurnDecisions(
         .match(/^(只用|仅用|只能用|必须用|改用|切换到|换成|只使用|use only|switch to|不要再?使?用|不再?使?用|别用|do not use|don't use)(.{1,72})$/i);
       const provider = source && providerNames.get(source[2].trim()
         .replace(/^(?:我自己的|我的|自己的|my\s+)/i, '').replace(/(?:api\s*key|key|订阅|账户|账号|密钥)$/i, '')
-        .toLowerCase().replace(/\s/g, ''));
+        .toLowerCase().replace(/\s/g, '').replace(/^(?:灵客|lingke)(?:ai)?$/, 'lingke'));
       const clear = /^(?:取消|解除)(?:图片|图像|视频|音频|媒体|和|与|、|的)*(?:来源|供应商)(?:限制|锁定)?$|^clear (?:media )?provider$/i.test(text);
       if (provider || clear) {
         const negative = /^(?:不|别|do)/i.test(source?.[1] ?? '');

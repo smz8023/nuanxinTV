@@ -104,7 +104,7 @@ export function ProjectsView() {
         <div className="otv-bundle-drop-overlay" aria-hidden="true">
           <div className="otv-bundle-drop-pill">
             <RiUpload2Line size={16} aria-hidden="true" />
-            <span>{locale === 'zh-CN' ? '松开以导入 .opendesign-tv.zip 项目包' : 'Drop .opendesign-tv.zip bundle to import'}</span>
+            <span>{t.home.dropBundle}</span>
           </div>
         </div>
       )}
@@ -241,7 +241,6 @@ export function ProjectsView() {
                   <div className="otv-asset-body">
                     <div className="otv-project-title">
                       <strong>{p.name}</strong>
-                      {p.totalCostUsd > 0 && <span className="otv-project-cost">${p.totalCostUsd.toFixed(3)}</span>}
                     </div>
                     <div className="otv-project-meta">
                       <time dateTime={p.updatedAt} title={p.rootDir}>

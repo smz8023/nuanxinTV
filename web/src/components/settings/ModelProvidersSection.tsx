@@ -1,3 +1,4 @@
+import { studioRole } from '../../platform/studioSpace.ts';
 import { BRAND } from '@shared/brand';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import RiAddLine from 'open-design-ui/icons/add-line';
@@ -20,13 +21,11 @@ import type { ModelCatalogWarning, ModelDescriptor, ModelModality, ProviderConfi
 import { api } from '../../api/client';
 import { modelKey } from '../../platform/models';
 import { useI18n } from '../../store/useI18n';
-import { planLabel, useAppStore } from '../../store/useAppStore';
+import { useAppStore } from '../../store/useAppStore';
 import { LocalH3Card } from './LocalH3Card';
 import { ModelAvatar, ProviderAvatar } from '../common/BrandIcons';
 import { TextTargetLabel, useTextTarget } from '../agent/TextService';
 import { SelectDropdown } from '../common/SelectDropdown';
-import { formatUsd, formatWorkspaceScope } from '../../utils/accountBilling';
-
 const MODEL_BATCH_SIZE = 100;
 
 type ModalityFilter = 'all' | ModelModality;
@@ -39,15 +38,12 @@ export function ModelProvidersSection() {
   const models = useAppStore((s) => s.models);
   const modelsStatus = useAppStore((s) => s.modelsStatus);
   const modelWarnings = useAppStore((s) => s.modelWarnings);
-  const accountStatus = useAppStore((s) => s.accountStatus);
-  const plan = useAppStore(planLabel);
   const defaults = useAppStore((s) => s.modelDefaults);
   const saveProvider = useAppStore((s) => s.saveProvider);
   const deleteProvider = useAppStore((s) => s.deleteProvider);
   const testProvider = useAppStore((s) => s.testProvider);
   const refreshModels = useAppStore((s) => s.refreshModels);
   const setDefaultModel = useAppStore((s) => s.setDefaultModel);
-  const setSettingsSection = useAppStore((s) => s.setSettingsSection);
   const pushToast = useAppStore((s) => s.pushToast);
 
   const providerSearch = useRef<HTMLInputElement>(null);
@@ -59,7 +55,7 @@ export function ModelProvidersSection() {
   const [modelLimit, setModelLimit] = useState(MODEL_BATCH_SIZE);
   const [providerQuery, setProviderQuery] = useState('');
   const [onlyConfigured, setOnlyConfigured] = useState(false);
-  const [selectedId, setSelectedId] = useState<string>(() => providers[0]?.id ?? 'opendesign-account');
+  const [selectedId, setSelectedId] = useState<string>(() => 'lingke');
   const [creating, setCreating] = useState(false);
   const [creatingSubmitting, setCreatingSubmitting] = useState(false);
   const creatingSubmittingRef = useRef(false);
@@ -108,7 +104,6 @@ export function ModelProvidersSection() {
   const [newApiKey, setNewApiKey] = useState('');
 
   const isConfigured = (p: ProviderConfig): boolean => {
-    if (p.kind === 'opendesign-account') return Boolean(accountStatus?.signedIn);
     if (p.kind === 'local-video') return Boolean(p.enabled && p.baseUrl);
     return Boolean(p.hasApiKey && p.enabled);
   };
@@ -118,9 +113,9 @@ export function ModelProvidersSection() {
     return providers.filter((p) => {
       if (onlyConfigured && !isConfigured(p)) return false;
       if (!q) return true;
-      return [p.name, p.id, p.notes].some(value => value?.toLowerCase().includes(q));
+      return [p.name, p.id, p.notes, p.kind === 'lingke' ? t.settings.lingkeHint : undefined].some(value => value?.toLowerCase().includes(q));
     });
-  }, [providers, providerQuery, onlyConfigured, accountStatus?.signedIn]);
+  }, [providers, providerQuery, onlyConfigured, t.settings.lingkeHint]);
 
   const activeProvider =
     filteredProviders.find((p) => p.id === selectedId) ?? filteredProviders[0] ?? null;
@@ -183,27 +178,16 @@ export function ModelProvidersSection() {
 
   const activeProviderWarnings = useMemo(() => {
     if (!activeProvider || result?.preview) return [];
-    if (activeProvider.kind === 'opendesign-account' && !accountStatus?.signedIn) return [];
     return modelWarnings.filter((w) => w.providerId === activeProvider.id &&
       w.code !== 'API_KEY_UNREADABLE' && w.code !== 'KEYCHAIN_UNAVAILABLE');
-  }, [modelWarnings, activeProvider, accountStatus?.signedIn, result?.preview]);
+  }, [modelWarnings, activeProvider, result?.preview]);
 
   const formatCatalogWarning = (warning: ModelCatalogWarning): string => {
     if (warning.code === 'provider_catalog_failed') {
-      if (activeProvider?.kind === 'opendesign-account' || activeProvider?.kind === 'local-video') {
+      if (activeProvider?.kind === 'local-video') {
         return isZh ? '模型目录同步失败，请检查服务连接后重试。' : 'Catalog sync failed. Check the connection and retry.';
       }
       return isZh ? '模型目录同步失败，请检查 API Key 和网络连接。' : 'Catalog sync failed. Check your API key and connection.';
-    }
-    if (warning.code === 'missing_runtime_key') {
-      return isZh
-        ? '缺少文本模型凭证，请重新登录后同步。'
-        : 'Text model credentials are missing. Sign in again, then sync models.';
-    }
-    if (warning.code === 'text_catalog_failed') {
-      return isZh
-        ? '文本模型同步失败，已保留媒体模型。请检查网络或重新登录。'
-        : 'Text sync failed. Media models were kept. Check your connection or sign in again.';
     }
     if (warning.code === 'media_catalog_failed') {
       return isZh
@@ -276,7 +260,7 @@ export function ModelProvidersSection() {
     const apiKey = fields.apiKey?.trim() || undefined;
     const baseUrl = fields.baseUrl?.trim();
     const draft = Boolean(apiKey || (baseUrl !== undefined && baseUrl !== (provider.baseUrl ?? '')));
-    const media = kind === 'fal' || kind === 'wavespeed';
+    const media = kind === 'fal' || kind === 'wavespeed' || kind === 'lingke';
     const preview = draft || (media && (!provider.enabled || id !== kind));
     const current = ++requestId.current;
     setPending(action);
@@ -408,13 +392,10 @@ export function ModelProvidersSection() {
     { id: 'audio', label: isZh ? '音频' : 'Audio' },
   ];
 
-  const signedOut = activeProvider?.kind === 'opendesign-account' && !accountStatus?.signedIn;
-  const needsLogin = activeProviderWarnings.some(w => w.code === 'missing_runtime_key');
   const loadingModels = pending === 'sync' || (modelsStatus === 'loading' && !result);
   const isFiltering = Boolean(modelQuery.trim() || modality !== 'all');
   const emptyModels = () => {
     if (!activeProvider) return null;
-    if (signedOut) return isZh ? '请先登录 OpenDesign，再同步模型。' : 'Sign in to OpenDesign to sync models.';
     if (loadingModels) return isZh ? '正在同步模型列表…' : 'Syncing models…';
     if (isFiltering && providerModels.length > 0) {
       if (!modelQuery.trim() && activeProviderWarnings.some(w =>
@@ -434,7 +415,7 @@ export function ModelProvidersSection() {
     if (!activeProvider.enabled) return isZh ? '此供应商已关闭，启用后可同步模型。' : 'Enable this provider to sync models.';
     if (modelsStatus === 'error') return isZh ? '无法加载模型，请点击「同步模型」重试。' : 'Could not load models. Select Sync models to retry.';
     if (activeProvider.kind === 'local-video') return isZh ? '请检查本地服务是否已启动，再同步模型。' : 'Start the local service, then sync models.';
-    if (activeProvider.kind !== 'opendesign-account' && !activeProvider.hasApiKey && !getDraft(activeProvider).apiKey?.trim()) {
+    if (!activeProvider.hasApiKey && !getDraft(activeProvider).apiKey?.trim()) {
       return isZh ? '暂无模型。若服务需要 API Key，请填写后同步模型。' : 'No models yet. Enter an API key if required, then sync models.';
     }
     return isZh ? '暂无模型，请点击「同步模型」获取列表。' : 'No models yet. Select Sync models to load the catalog.';
@@ -442,7 +423,7 @@ export function ModelProvidersSection() {
   const emptyMessage = !visibleModels.length && emptyModels();
 
   const isBuiltinProvider = (id: string) =>
-    ['opendesign-account', 'atlascloud', 'fal', 'wavespeed', 'openrouter', 'new-api', 'openai', 'gemini', 'deepseek', 'comfyui', 'local-minimax-h3'].includes(id);
+    ['atlascloud', 'fal', 'wavespeed', 'lingke', 'openrouter', 'new-api', 'openai', 'gemini', 'deepseek', 'comfyui', 'local-minimax-h3'].includes(id);
 
   return (
     <div className="otv-sc-split otv-sc-providers" data-testid="settings-providers-panel">
@@ -514,9 +495,6 @@ export function ModelProvidersSection() {
               >
                 <ProviderAvatar provider={p} size="sm" />
                 <span className="otv-sc-list-item-name" title={p.name}>{p.name}</span>
-                {p.kind === 'opendesign-account' && (
-                  <span className="otv-sc-pill">{isZh ? '官方' : 'Official'}</span>
-                )}
                 {p.credentialError === 'API_KEY_UNREADABLE' && <span className="otv-sc-pill">{t.settings.reenterKey}</span>}
                 {configured && <span className="otv-sc-dot" title={isZh ? '已配置' : 'Configured'} />}
               </Button>
@@ -580,7 +558,7 @@ export function ModelProvidersSection() {
                           { value: 'atlascloud', label: 'AtlasCloud', icon: <ProviderAvatar providerId="atlascloud" size="xs" /> },
                           { value: 'fal', label: 'fal.ai', icon: <ProviderAvatar providerId="fal" size="xs" /> },
                           { value: 'wavespeed', label: 'WaveSpeedAI', icon: <ProviderAvatar providerId="wavespeed" size="xs" /> },
-                        ]}
+                        ].filter(option => studioRole !== 'member' || option.value !== 'local-video')}
                       />
                     </div>
                     <label className="otv-sc-field">
@@ -647,12 +625,6 @@ export function ModelProvidersSection() {
                   <div style={{ minWidth: 0 }}>
                     <div className="otv-sc-detail-title-row">
                       <h2 className="otv-sc-detail-title">{activeProvider.name}</h2>
-                      {activeProvider.kind === 'opendesign-account' && (
-                        <span className="otv-sc-pill">{isZh ? '官方' : 'Official'}</span>
-                      )}
-                      {activeProvider.kind === 'opendesign-account' && plan && (
-                        <span className="otv-sc-pill">{plan}</span>
-                      )}
                       {isConfigured(activeProvider) && (
                         <span className="otv-sc-pill otv-sc-pill--success">
                           {isZh ? '已配置' : 'Configured'}
@@ -660,32 +632,7 @@ export function ModelProvidersSection() {
                       )}
                     </div>
                     <p className="otv-sc-detail-sub">
-                      {activeProvider.kind === 'opendesign-account'
-                        ? accountStatus?.signedIn
-                          ? (() => {
-                              const scope = formatWorkspaceScope(accountStatus, isZh);
-                              const scopeText = scope.isTeam
-                                ? isZh
-                                  ? `团队工作区「${scope.displayName}」`
-                                  : `Team workspace “${scope.displayName}”`
-                                : scope.kindLabel;
-                              const balText = accountStatus.billing
-                                ? isZh
-                                  ? `余额 ${formatUsd(accountStatus.billing.balanceUsd)}`
-                                  : `Balance ${formatUsd(accountStatus.billing.balanceUsd)}`
-                                : undefined;
-                              return [
-                                accountStatus.email || accountStatus.displayName || 'OpenDesign',
-                                scopeText,
-                                balText,
-                              ]
-                                .filter(Boolean)
-                                .join(' · ');
-                            })()
-                          : isZh
-                            ? '登录 OpenDesign 账号后自动解锁全套文本、图片、视频与音频模型'
-                            : 'Sign in with OpenDesign to use all text, image, video, and audio models automatically'
-                        : activeProvider.notes || activeProvider.id}
+                      {activeProvider.kind === 'lingke' ? t.settings.lingkeHint : activeProvider.notes || activeProvider.id}
                     </p>
                     {textTarget && (
                       <details key={textTarget.id} className="otv-sc-connection">
@@ -697,17 +644,6 @@ export function ModelProvidersSection() {
                 </div>
 
                 <div className="otv-sc-row-actions">
-                  {activeProvider.kind === 'opendesign-account' ? (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => setSettingsSection('account')}
-                    >
-                      <span>{isZh ? '管理账号' : 'Manage account'}</span>
-                    </Button>
-                  ) : (
-                    <>
                       <Button
                         type="button"
                         variant="secondary"
@@ -745,8 +681,6 @@ export function ModelProvidersSection() {
                               : 'Save'}
                         </span>
                       </Button>
-                    </>
-                  )}
                 </div>
               </div>
 
@@ -763,7 +697,7 @@ export function ModelProvidersSection() {
               {activeProvider.kind === 'local-video' && <LocalH3Card />}
 
               {/* BYOK Configuration Card (only for non-account & non-local-video providers) */}
-              {activeProvider.kind !== 'opendesign-account' && activeProvider.kind !== 'local-video' && (
+              {activeProvider.kind !== 'local-video' && (
                 <div className="otv-sc-card">
                   <div className="otv-sc-row">
                     <div className="otv-sc-row-info">
@@ -837,7 +771,7 @@ export function ModelProvidersSection() {
                         </div>
                       </label>
 
-                      <label className="otv-sc-field">
+                      {activeProvider.kind !== 'lingke' && <label className="otv-sc-field">
                         <span className="otv-sc-field-label">Base URL</span>
                         <input
                           className="otv-sc-input"
@@ -846,7 +780,7 @@ export function ModelProvidersSection() {
                           onChange={(event) => editDraft(activeProvider, { baseUrl: event.target.value })}
                           placeholder="https://api.example.com/v1"
                         />
-                      </label>
+                      </label>}
                     </div>
 
                     {!isBuiltinProvider(activeProvider.id) && (
@@ -878,7 +812,7 @@ export function ModelProvidersSection() {
                   type="button"
                   variant="secondary"
                   size="sm"
-                  disabled={!!pending || mutating || signedOut}
+                  disabled={!!pending || mutating}
                   loading={pending === 'sync'}
                   icon={pending === 'sync' ? undefined : <RiRefreshLine size={13} aria-hidden="true" />}
                   onClick={() => void handleProviderAction(activeProvider, 'sync')}
@@ -934,11 +868,6 @@ export function ModelProvidersSection() {
                       <div key={`${warning.providerId}:${warning.code}`}>{formatCatalogWarning(warning)}</div>
                     ))}
                   </div>
-                  {needsLogin ? (
-                    <Button type="button" variant="secondary" size="xs" onClick={() => setSettingsSection('account')}>
-                      {isZh ? '前往账号设置' : 'Account settings'}
-                    </Button>
-                  ) : (
                     <Button
                       type="button"
                       variant="secondary"
@@ -948,7 +877,6 @@ export function ModelProvidersSection() {
                     >
                       {pending === 'sync' ? (isZh ? '同步中…' : 'Syncing…') : (isZh ? '重试' : 'Retry')}
                     </Button>
-                  )}
                 </div>
               )}
 
@@ -965,14 +893,13 @@ export function ModelProvidersSection() {
                     const isDefault = available && defaults[m.modality] === modelKey(m);
                     const typeLabel = modalityTabs.find(tab => tab.id === m.modality)?.label ?? m.modality;
                     const meta = [
-                      m.id,
-                      m.priceLabel === 'TBD' && isZh ? '估价待定' : m.priceLabel,
+                      m.id.replace(/^lingke:/, ''),
                       !available && m.disabledReason,
                     ].filter(Boolean).join(' · ');
                     const defaultLabel = isZh ? `将 ${m.name} 设为默认${typeLabel}模型` : `Set ${m.name} as the default ${m.modality} model`;
                     const unavailableTitle =
                       m.disabledReason ||
-                      (isZh ? '当前账号或套餐暂不可用' : 'Currently unavailable for this account or plan');
+                      t.settings.unavailableModel;
                     return (
                       <div
                         key={`${m.providerId}:${m.id}`}

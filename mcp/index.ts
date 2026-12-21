@@ -6,7 +6,6 @@ import {
   createDefaultMcpDeps,
   createOpenTvMcpServer,
 } from '../server/mcp/tools.ts';
-import { cancelPendingLogin, getCachedAccountUserId } from '../server/providers/opendesign.ts';
 import { getProviderService, loadLocalEnvOnce } from '../server/providers/store.ts';
 import { OpenTvTracker } from '../server/tracking.ts';
 import { isStudioEndpoint } from '../server/mcp/session.ts';
@@ -41,7 +40,6 @@ async function main(): Promise<void> {
     configFilePath: configPath,
     configDir: path.dirname(configPath),
     sdkName: 'tracert-mcp-stdio',
-    getUserId: getCachedAccountUserId,
   });
   const deps = createDefaultMcpDeps({ transport: 'stdio', tracker });
   const server = createOpenTvMcpServer(deps, async () => {
@@ -50,7 +48,6 @@ async function main(): Promise<void> {
   const transport = new StdioServerTransport();
 
   const shutdown = async () => {
-    await cancelPendingLogin();
     try {
       await server.close();
     } catch {

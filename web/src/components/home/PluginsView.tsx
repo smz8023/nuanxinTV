@@ -7,7 +7,6 @@ import RiFolderAddLine from 'open-design-ui/icons/folder-add-line';
 import RiFolderTransferLine from 'open-design-ui/icons/folder-transfer-line';
 import RiBox3Line from 'open-design-ui/icons/box-3-line';
 import RiCheckLine from 'open-design-ui/icons/check-line';
-import RiFileTextLine from 'open-design-ui/icons/file-text-line';
 import RiFileZipLine from 'open-design-ui/icons/file-zip-line';
 import RiGlobeLine from 'open-design-ui/icons/globe-line';
 import RiMagicLine from 'open-design-ui/icons/magic-line';
@@ -77,12 +76,6 @@ const BUILT_IN_SKILLS: BuiltInSkillItem[] = [
 ];
 
 const UPCOMING_IMPORTERS = [
-  {
-    id: 'feishu-doc-importer',
-    icon: RiFileTextLine,
-    titleZh: '飞书文档剧本导入',
-    titleEn: 'Feishu / Lark Doc Importer',
-  },
   {
     id: 'web-markdown-importer',
     icon: RiGlobeLine,
@@ -233,16 +226,14 @@ export function PluginsView() {
             <div className="otv-plugins-ext-body">
               <div className="otv-plugins-ext-title-row">
                 <strong className="otv-plugins-ext-title">
-                  {isZh ? '本地文件夹同步 & .opendesign-tv.zip' : 'Local Folder Sync & .opendesign-tv.zip'}
+                  {t.home.workspaceImportTitle}
                 </strong>
                 <span className="otv-badge otv-badge-success">
                   {isZh ? '已启用' : 'Active'}
                 </span>
               </div>
               <div className="otv-plugins-ext-desc">
-                {isZh
-                  ? '挂载任意本地目录实时双向同步画布与素材，或导入单文件 .opendesign-tv.zip 项目包。'
-                  : 'Mount any local folder for live canvas/asset sync, or import a portable .opendesign-tv.zip archive.'}
+                {t.home.workspaceImportHint}
               </div>
             </div>
           </div>

@@ -397,8 +397,6 @@ export function getClientConfigs(
       setupCommand: 'npm run setup -- --host codex',
       stdioSetupCommand: 'npm run setup -- --host codex',
       httpSetupCommand: 'npm run setup -- --host codex --transport http',
-      pluginInstallCommand:
-        `codex plugin marketplace add https://github.com/${BRAND.repositorySlug} && codex plugin add opentv@opentv`,
       supportsOneClickSetup: true,
       configText: codexStdio,
       stdioConfigText: codexStdio,

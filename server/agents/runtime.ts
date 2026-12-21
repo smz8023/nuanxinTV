@@ -116,6 +116,8 @@ import {
 import {
   agentInvocation, discoverLocalAgents, getBuiltinAgentDef, resolveAgentIdAlias, resolveDiscoveredAgentBinary,
 } from './discovery.ts';
+import { checkChatModel, checkSessionProvider, NATIVE_AGENT_ID, SessionProviderMismatchError, textProviderId, type StudioRole } from './session-model.ts';
+export { NATIVE_AGENT_ID, SessionProviderMismatchError } from './session-model.ts';
 import { AgentSettingsConflict, compactDecisions, resolveTurnDecisions } from './turn-decisions.ts';
 import { canvasWrites, computeStructuralCanvasRevision, TurnGuard } from './turn-guard.ts';
 import { nativeModelSummary, portraitChecks, summarizeNode } from './model-context.ts';
@@ -135,46 +137,14 @@ function parseAgentModelTracking(rawModelId?: string) {
 }
 
 export class TurnInProgressError extends Error {}
-export class SessionProviderMismatchError extends Error {
-  constructor() {
-    super('Select the new model and open a blank conversation before sending.');
-  }
-}
-
 function runKey(projectId: string, sessionId: string) {
   return JSON.stringify([projectId, sessionId]);
 }
-
-export const NATIVE_AGENT_ID = 'opentv-native';
 
 // Account owners are SHA-256 digests. Reserve a distinct, stable owner for offline work.
 const LOCAL_SESSION_OWNER = 'local';
 function nativeSessionOwner(identity?: { owner: string }) {
   return identity?.owner ?? LOCAL_SESSION_OWNER;
-}
-
-// The composer persists explicit selections with PATCH. A turn must not
-// silently hand the saved conversation to another endpoint. Legacy bare IDs
-// carry no provider identity, so only an exact match is safe for those.
-function textProviderId(modelId: string) {
-  return modelId.startsWith('opendesign:') ? 'opendesign-account' : agentModelRequest(modelId).providerId;
-}
-
-function checkSessionProvider(session: AgentSession, input: SendAgentMessageInput) {
-  const agent = input.agentId ? resolveAgentIdAlias(input.agentId) : session.agentId;
-  if (session.agentId !== NATIVE_AGENT_ID && agent !== NATIVE_AGENT_ID) return input;
-  if (agent !== session.agentId) throw new SessionProviderMismatchError();
-  const saved = session.modelId;
-  if (!saved || saved === 'default') return input;
-  if (input.modelId === undefined) return { ...input, modelId: saved };
-  const requested = input.modelId;
-  if (saved === requested) return input;
-  if (typeof requested === 'string') {
-    if (saved.startsWith('opendesign:') && requested.startsWith('opendesign:')) return input;
-    const provider = /^byok:([^:]+):.+$/.exec(saved)?.[1];
-    if (provider && /^byok:([^:]+):.+$/.exec(requested)?.[1] === provider) return input;
-  }
-  throw new SessionProviderMismatchError();
 }
 
 export class SessionCanvasMismatchError extends Error {
@@ -201,6 +171,7 @@ function conversationKey(session: AgentSession): string {
 }
 
 export interface AgentRuntimeDeps {
+  studioRole?: StudioRole;
   autoDetect?: () => boolean;
   projectStore: ProjectStore;
   providers?: ProviderService;
@@ -1309,6 +1280,7 @@ export function buildAcpMcpServers(options: BuildAcpMcpServersOptions): AcpMcpSe
 type DeletedNode = { canvasId: string; node: CanvasNode; edges: CanvasEdge[] };
 
 export class AgentRuntime {
+  private readonly studioRole?: StudioRole;
   private readonly autoDetect: () => boolean;
   readonly projectStore: ProjectStore;
   readonly providers: ProviderService;
@@ -1358,6 +1330,7 @@ export class AgentRuntime {
   }
 
   constructor(deps: AgentRuntimeDeps) {
+    this.studioRole = deps.studioRole;
     this.autoDetect = deps.autoDetect ?? (() => true);
     this.projectStore = deps.projectStore;
     this.providers = deps.providers ?? getProviderService();
@@ -1653,18 +1626,16 @@ export class AgentRuntime {
     resolvedCanvasId ||= project.activeCanvasId || project.canvases[0]?.id;
     const target = project.canvases.find(ref => ref.id === resolvedCanvasId);
     if (!target) throw new Error('Canvas not found: ' + resolvedCanvasId);
-    const defaults = !input.permissionMode || (!input.modelId && agentId === NATIVE_AGENT_ID)
-      ? await this.providers.getUserSettings()
-      : undefined;
+    const usePreset = !this.studioRole && !input.modelId && agentId === NATIVE_AGENT_ID;
+    const defaults = !input.permissionMode || usePreset ? await this.providers.getUserSettings() : undefined;
+    checkChatModel(this.studioRole, agentId, input.modelId);
     const session: AgentSession = {
       id,
       projectId,
       canvasId: resolvedCanvasId,
       title: input.title || '新导演对话',
       agentId,
-      modelId: input.modelId || (agentId === NATIVE_AGENT_ID
-        ? defaults?.defaultModels?.text || ''
-        : 'default'),
+      modelId: input.modelId || (agentId !== NATIVE_AGENT_ID ? 'default' : usePreset ? defaults?.defaultModels?.text || '' : ''),
       reasoning: input.reasoning,
       mode: target.agentSourceCanvasId && input.mode !== 'plan' ? 'canvas-only' : input.mode || 'auto',
       permissionMode: input.permissionMode || defaults?.permissionMode || 'auto',
@@ -1715,6 +1686,7 @@ export class AgentRuntime {
     const agentId = typeof patch.agentId === 'string' ? patch.agentId.trim() : '';
     const nextAgent = agentId ? resolveAgentIdAlias(agentId) : session.agentId;
     const nextModel = modelId || session.modelId;
+    checkChatModel(this.studioRole, nextAgent, nextModel);
     if (session.textOnly && (nextAgent !== NATIVE_AGENT_ID || nextModel !== session.modelId)) {
       throw new SessionProviderMismatchError();
     }
@@ -4359,6 +4331,7 @@ ${choiceHint}
 
   private async checkedInput(session: AgentSession, input: SendAgentMessageInput) {
     const checked = checkSessionProvider(session, input);
+    checkChatModel(this.studioRole, session.agentId, checked.modelId ?? session.modelId, true);
     await this.checkTextBinding(session, checked);
     if (session.textOnly) return checked;
     if (session.agentId === NATIVE_AGENT_ID && (/@model:/i.test(input.content) || input.mentions?.some(m => m.kind === 'model'))) {
@@ -4700,6 +4673,7 @@ ${choiceHint}
       session.threadId = undefined;
     }
     if (input.modelId !== undefined) session.modelId = input.modelId;
+    checkChatModel(this.studioRole, session.agentId, session.modelId, true);
     const native = session.agentId === NATIVE_AGENT_ID;
     const pi = native && process.env.OPENTV_PI_AGENT !== '0';
     const abortController = new AbortController();
@@ -4733,6 +4707,7 @@ ${choiceHint}
     );
     const resolved: ResolvedMentions = session.textOnly ? { contextLines: [], preferredMediaModels: [], localImagePaths: [] } : await this.resolveMentions(projectId, canvas.id, input.content, input.mentions, [], canvas,
       input.attachments, pi && !input.mentions?.some(m => m.kind === 'model') && !/@model:/i.test(input.content));
+    if (resolved.textModelOverride) checkChatModel(this.studioRole, session.agentId, resolved.textModelOverride, true);
     const switchedModel = native ? undefined : await readSwitchedAgentModel(session.agentId);
     const chosenModel = input.explicitSettings?.modelId;
     if (chosenModel && chosenModel !== 'default' && switchedModel && switchedModel !== chosenModel) {
@@ -5536,7 +5511,9 @@ ${choiceHint}
     const existingDigest = sameOrigin && session.compactedSummary ? `${session.compactedSummary}\n` : '';
     const relevant = history.filter(m => m.agentId === session.agentId && m.canvasId && m.canvasId === session.canvasId);
     let newDigest = summarizeConversationDigest(relevant, 24);
-    if (newDigest) {
+    // Without a selected API model, retain the local digest instead of calling a preset.
+    const canSummarize = !this.studioRole || (session.agentId === NATIVE_AGENT_ID && session.modelId && session.modelId !== 'default');
+    if (newDigest && canSummarize) {
       try {
         const targetModel =
           session.agentId === NATIVE_AGENT_ID && session.modelId ? session.modelId : DEFAULT_MODEL_BY_MODALITY.text;

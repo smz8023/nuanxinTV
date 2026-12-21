@@ -1,3 +1,4 @@
+import { studioSpace } from '../platform/studioSpace.ts';
 import { getHost } from '../host';
 import { connectJobEvents, notifyJobProgress } from './job-poll';
 import { EventSourceParserStream } from 'eventsource-parser/stream';
@@ -11,7 +12,11 @@ export function openApiEvents(projectId?: string | null): ApiEvents {
     return Object.assign(new EventTarget(), { readyState: EventSource.CLOSED, close() {} });
   }
   const path = projectId ? `/events?projectId=${encodeURIComponent(projectId)}` : '/events';
-  if (!isApiMounted()) return new EventSource(apiUrl(path));
+  if (!isApiMounted()) {
+    const url = new URL(apiUrl(path), window.location.origin);
+    if (studioSpace) url.searchParams.set('studioSpace', studioSpace);
+    return new EventSource(url);
+  }
 
   // Native EventSource cannot use the shell's fetch or surface an HTTP status.
   const controller = new AbortController();

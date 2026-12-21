@@ -14,7 +14,7 @@ export function rendererPolicy(template: string, collector?: string | null, dshE
   const boot = /<script data-otv-theme-boot>([\s\S]*?)<\/script>/.exec(template)?.[1];
   const hash = boot && createHash('sha256').update(boot.replace(/\r\n?/g, '\n')).digest('base64');
   const assets = [endpoints.prism, endpoints.releases, 'https://images.unsplash.com'].filter(Boolean).join(' ');
-  const connections = new Set([assets, 'https://api.github.com']);
+  const connections = new Set([assets]);
   if (collector && URL.canParse(collector)) {
     const url = new URL(collector);
     if (url.protocol === 'https:' || (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))) {

@@ -23,7 +23,7 @@ async function protectDirectory(dir: string) {
 // Check every managed component before recursive mkdir can follow a link.
 async function checkParents(dir: string) {
   const parent = path.dirname(dir);
-  if (parent !== dir && parent.split(path.sep).includes('.opentv')) await checkParents(parent);
+  if (parent !== dir && !(process.permission && dir === os.homedir()) && parent.split(path.sep).includes('.opentv')) await checkParents(parent);
   return checkDirectory(dir);
 }
 

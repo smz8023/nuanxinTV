@@ -51,14 +51,6 @@ const CATEGORY_LABELS: Record<ToolFilterCategory, { zh: string; en: string }> = 
 };
 
 const TOOL_ZH_SUMMARY: Record<string, { summary: string; keywords: string }> = {
-  opentv_account_login: {
-    summary: '获取 OpenDesign 浏览器授权链接，重复调用可继续当前登录。',
-    keywords: '登录 账号 授权 login OpenDesign',
-  },
-  opentv_account_status: {
-    summary: '检查 OpenDesign 登录状态、自带密钥配置和浏览器确认进度。',
-    keywords: '登录 账号 状态 密钥 BYOK OpenDesign',
-  },
   opentv_doctor: {
     summary: '检查本机环境、模型供应商、FFmpeg/FFprobe 与项目目录就绪状态（自动脱敏）。',
     keywords: '诊断 自检 环境 健康 检查 doctor ffmpeg',
@@ -80,7 +72,7 @@ const TOOL_ZH_SUMMARY: Record<string, { summary: string; keywords: string }> = {
     keywords: '打开 预览 浏览器 跳转 聚焦 画布 preview studio',
   },
   opentv_export_project: {
-    summary: '将项目画布、剧本与本地素材打包导出为便携式 .opendesign-tv.zip 归档。',
+    summary: '将画布、剧本与本地素材导出为项目包。',
     keywords: '导出 打包 归档 zip 迁移 分享 项目',
   },
   opentv_list_canvases: {

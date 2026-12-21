@@ -1,3 +1,4 @@
+import { getAgentModelItems } from '../shared/agent-utils.ts';
 import { createTestViteModuleLoader } from './helpers/vite-loader.ts';
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
@@ -91,6 +92,21 @@ test('OPEND-7328: default choices check output modes, keep vision readers and pu
   assert.deepEqual(defaultModelChoices([{ ...atlas, available: false }, byok], [provider]).text,
     [byok, { ...atlas, available: false }]);
   assert.deepEqual(defaultModelChoices([atlas]).text, [atlas]); // Host owns credentials.
+});
+
+test('custom chat requires a live, explicit provider binding independent of text node defaults', () => {
+  const provider = { id: 'custom', name: 'Fixture', kind: 'openai-compatible', enabled: true, hasApiKey: true } as const;
+  const models = [byok, { ...byok, id: 'gone', available: false }, { ...byok, providerId: 'disabled' }];
+  assert.deepEqual(getAgentModelItems({ models: ['default', 'custom-cli'] }).map(m => m.id), ['custom-cli']);
+  const choose = (selection?: string) => selectTextModels(models, [provider], false, byok.id, selection, undefined,
+    { native: true, agentSession: true });
+  const id = 'byok:custom:' + byok.id;
+  assert.deepEqual(choose().textModels.map(m => m.id), [id]);
+  assert.equal(choose().selectedModelId, '');
+  assert.equal(choose('default').selectedModelId, '');
+  assert.equal(choose('byok:disabled:' + byok.id).unavailable, true);
+  assert.equal(choose('byok:custom:gone').selectedModelId, '');
+  assert.equal(choose(id).selectedModelId, id);
 });
 
 test('native account text keeps the Link default, explicit choices and configured AtlasCloud priority', () => {

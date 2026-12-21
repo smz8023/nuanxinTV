@@ -27,3 +27,8 @@ export function selectCliModels(agent?: Pick<LocalAgentInfo, 'models'>, selected
     selectedModelId,
   };
 }
+
+// Do not replace an explicit session binding with the first CLI discovery result.
+export function explicitCliModel(id?: string, saved?: string) {
+  return [id, saved].find(model => model && model !== 'default') ?? '';
+}

@@ -86,7 +86,7 @@ import { NodeValidationError, WorkflowExecutor } from '../workflows/executor.ts'
 import { normalizeTrackingHostId } from '../../shared/tracking-config.ts';
 import type { OpenTvTracker, RequestTrackingContext } from '../tracking.ts';
 import { MissingProviderCredentialsError } from '../providers/errors.ts';
-import { accountHint, accountResult, accountSummary, needsLogin } from './account.ts';
+import { accountHint, needsLogin } from './account.ts';
 import { redactSecrets } from './doctor.ts';
 import { DEFAULT_MCP_TOOL_TIMEOUT_SEC } from './hosts.ts';
 import { readRuntimeState, resolveOpenTvHome } from './runtime-state.ts';
@@ -1035,22 +1035,6 @@ async function buildTrackedScultaAsset(deps: McpDeps, projectId: string, options
 
 export const OPENTV_MCP_TOOLS: McpToolDefinition[] = [
   {
-    name: 'opentv_account_login',
-    title: 'Sign in to OpenDesign',
-    description: 'Start or resume OpenDesign sign-in. Show the returned authorization link to the user, then check opentv_account_status.',
-    inputShape: {},
-    readOnlyHint: false,
-    handler: async (_, deps) => accountResult(deps, true),
-  },
-  {
-    name: 'opentv_account_status',
-    title: 'Check OpenDesign Sign-in',
-    description: 'Check OpenDesign sign-in, credential mode (none, opendesign, byok, hybrid) and pending browser confirmation without exposing credentials.',
-    inputShape: {},
-    readOnlyHint: true,
-    handler: async (_, deps) => accountResult(deps, false),
-  },
-  {
     name: 'opentv_doctor',
     title: 'Headless Environment & Runtime Doctor',
     description:
@@ -1060,13 +1044,12 @@ export const OPENTV_MCP_TOOLS: McpToolDefinition[] = [
       includeModelsSummary: z.boolean().optional(),
     },
     handler: async (args, deps) => {
-      const [projects, media, providerList, account, runtime] = await Promise.all([
+      const [projects, media, providerList, runtime] = await Promise.all([
         deps.projectScope
           ? deps.projectStore.getProject(deps.projectScope.id).then(project => [project])
           : deps.projectStore.listProjects(),
         ffmpegMedia.getMediaToolStatus(),
         deps.providers.listProviders(),
-        deps.providers.getAccountStatus(true).catch(() => null),
         studioRuntime(deps.studioOrigin),
       ]);
       const sanitizedProviders = providerList.map((p) => ({
@@ -1078,7 +1061,6 @@ export const OPENTV_MCP_TOOLS: McpToolDefinition[] = [
       }));
       const enabledReadyProviders = providerList.filter((p) => {
         if (!p.enabled) return false;
-        if (p.kind === 'opendesign-account') return Boolean(account?.signedIn);
         if (p.kind === 'local-video') return Boolean(p.baseUrl?.trim());
         if (
           p.kind === 'openai-compatible' &&
@@ -1132,18 +1114,6 @@ export const OPENTV_MCP_TOOLS: McpToolDefinition[] = [
         media,
         providers: sanitizedProviders,
         readyProviderCount: enabledReadyProviders.length,
-        ...(!account?.signedIn ? { accountHint: accountHint(deps) } : {}),
-        account: account
-          ? {
-              ...accountSummary(account.signedIn, sanitizedProviders),
-              plan: account.plan ?? null,
-              workspaceId: account.workspaceId ?? null,
-              workspaceName: account.workspaceName ?? null,
-              workspaceType: account.workspaceType ?? null,
-              balanceUsd: account.billing?.balanceUsd ?? null,
-              connectorInstalled: account.connectorInstalled,
-            }
-          : null,
         mcp: {
           toolCount: OPENTV_MCP_TOOLS.length,
           resourceCount: (await listMcpResourceCatalogAsync(deps.skillStore)).length,
@@ -2303,7 +2273,7 @@ export const OPENTV_MCP_TOOLS: McpToolDefinition[] = [
     name: 'opentv_list_models',
     title: 'List Available AI Models',
     description:
-      'List curated & live models across OpenDesign, AtlasCloud, and configured BYOK providers with real credential-checked availability (`available` / `unavailableReason`), pricing, costTier, and inputContract parameter constraints. Always pick models with `available: true` (or omit `model` when adding nodes so the server binds the signed-in channel automatically).',
+      'List local and configured provider models with availability and input constraints. Choose an available model or omit the model to use the configured default.',
     readOnlyHint: true,
     inputShape: {
       modality: z.enum(['text', 'image', 'video', 'audio']).optional(),
@@ -3465,8 +3435,6 @@ export const OPENTV_MCP_TOOLS: McpToolDefinition[] = [
 
 const TOOL_CATEGORY_BY_NAME: Record<string, McpToolCategory> = {
   opentv_doctor: 'project',
-  opentv_account_login: 'project',
-  opentv_account_status: 'project',
   opentv_list_projects: 'project',
   opentv_create_project: 'project',
   opentv_open_project: 'project',

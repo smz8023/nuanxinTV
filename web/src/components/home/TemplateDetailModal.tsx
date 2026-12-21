@@ -816,10 +816,6 @@ export function TemplateDetailModal({
                         </div>
                       )}
                       <div className="otv-tpl-metric">
-                        <span className="otv-tpl-metric-label">{zh ? '预估单次成本' : 'Est. Cost'}</span>
-                        <strong className="otv-tpl-metric-val">{item.estCost || '~$0.25'}</strong>
-                      </div>
-                      <div className="otv-tpl-metric">
                         <span className="otv-tpl-metric-label">{metric4Label}</span>
                         <strong className="otv-tpl-metric-val" title={metric4Value}>{metric4Value}</strong>
                       </div>

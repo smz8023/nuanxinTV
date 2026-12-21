@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { selectCliModels } from '@shared/agent-selection';
+import { explicitCliModel, selectCliModels } from '@shared/agent-selection';
 import { isModelAvailable } from '@shared/model-capabilities';
 import type { ModelDescriptor } from '@shared/types';
 import { getTranslations } from '../i18n';
@@ -35,7 +35,7 @@ export function useAgentTextModels(agentId: string, selected?: string, choice?: 
     providerKind: ModelDescriptor['providerKind'];
     preferred?: string;
   }>();
-  const implicitAllowed = native && !selected && !choice;
+  const implicitAllowed = native && scope !== 'session' && !selected && !choice;
   // Keyless AtlasCloud presets remain selectable for setup, but aren't a billing source.
   const candidate = initial.textModels.find(m => modelKey(m) === initial.selectedKey);
   const configured = candidate?.providerKind !== 'atlascloud' ||
@@ -69,6 +69,7 @@ export function useAgentTextModels(agentId: string, selected?: string, choice?: 
     const bound = scope === 'session' && selected && selected !== 'default' ? selected : undefined;
     const fallback = useSaved ? bound ?? saved : undefined;
     const cli = selectCliModels(agent, choice ?? selected, saved, fallback);
+    if (scope === 'session') cli.selectedModelId = explicitCliModel(choice ?? selected, saved);
     const defaultId = choice ? selectCliModels(agent, selected, saved, fallback).selectedModelId : cli.selectedModelId;
     return { ...cli, defaultId, selectedKey: cli.selectedModelId, unavailable: false, canUseModel };
   }

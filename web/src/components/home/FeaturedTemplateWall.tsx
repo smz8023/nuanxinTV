@@ -120,7 +120,7 @@ export function FeaturedTemplateWall({
         badgeZh: cn?.badge || tpl.badge || '官方模板',
         badgeEn: en?.badge?.trim() || local?.badgeEn || tpl.badge || 'Featured',
         nodeCount: tpl.nodeCount ?? tpl.nodes.length,
-        estCost: tpl.estCost ?? '~$0.25',
+        estCost: tpl.estCost ?? '',
         posterGradient: tpl.posterGradient ?? 'var(--otv-elevated)',
         posterAccent: tpl.posterAccent ?? 'var(--od-brand-primary, var(--otv-brand-primary))',
         posterTagZh: cn?.posterTag || tpl.posterTag || tpl.tags[0] || '模板',
@@ -449,7 +449,7 @@ export function FeaturedTemplateWall({
             const mode = resolveTemplateMode(item);
             const metaLine =
               mode === 'canvas'
-                ? `${zh ? '含画布' : 'Canvas'} · ${item.nodeCount} ${zh ? '节点' : 'nodes'} · ${item.durationLabel || item.estCost}${subtitle ? ` · ${subtitle}` : ''}`
+                ? `${zh ? '含画布' : 'Canvas'} · ${item.nodeCount} ${zh ? '节点' : 'nodes'}${item.durationLabel ? ` · ${item.durationLabel}` : ''}${subtitle ? ` · ${subtitle}` : ''}`
                 : mode === 'reference'
                   ? `${zh ? '画布参考' : 'Blueprint'} · ${item.nodeCount} ${zh ? '节点' : 'nodes'}${item.durationLabel ? ` · ${item.durationLabel}` : ''}${subtitle ? ` · ${subtitle}` : ''}`
                   : remixMetaLine(zh, item.category, item.aspectRatio, item.durationLabel || item.episodesLabel);

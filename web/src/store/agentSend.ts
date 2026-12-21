@@ -1,5 +1,5 @@
 import type { StoreApi } from 'zustand';
-import { defaultAgentId, selectCliModels } from '@shared/agent-selection';
+import { defaultAgentId, explicitCliModel } from '@shared/agent-selection';
 import { resolveLegacyCanvasId, sessionBelongsToCanvas, summarizeAgentSession } from '@shared/agent-utils';
 import { isModelAvailable } from '@shared/model-capabilities';
 import type { AgentSession } from '@shared/types';
@@ -35,11 +35,8 @@ function agentDestination(state: AppState, session?: AgentSession, implicitModel
 
   const selected = bound ?? implicitModel ?? (session || launchAgentId ? undefined : defaults?.modelId);
   if (agentId !== 'opentv-native') {
-    const cli = state.localAgents.find(agent => agent.id === agentId);
     const saved = defaults?.agentId === agentId ? defaults.modelId : undefined;
-    const useSaved = state.restoringAgents || state.runtimeConfig.killSwitches?.localAgentsAutoDetect === false;
-    const modelId = selectCliModels(cli, selected, defaults?.modelId, useSaved ? saved : undefined).selectedModelId;
-    return { agentId, modelId: bound ?? modelId };
+    return { agentId, modelId: explicitCliModel(selected, saved) };
   }
   const selection = selectTextModels(
     state.models.filter(isModelAvailable), providers, accountStatus?.signedIn, userSettings.defaultModels?.text,

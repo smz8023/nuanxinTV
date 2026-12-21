@@ -19,7 +19,6 @@ import {
 } from '../server/mcp/tools.ts';
 import { REPO_ROOT } from '../server/paths.ts';
 import { importProjectZip } from '../server/projects/archive.ts';
-import { cancelPendingLogin, getCachedAccountUserId } from '../server/providers/opendesign.ts';
 import { getProviderService, loadLocalEnvOnce } from '../server/providers/store.ts';
 import { OpenTvTracker } from '../server/tracking.ts';
 import { reviewRun } from '../server/workflows/run-review.ts';
@@ -113,7 +112,6 @@ export class CliClient {
       configDir: path.dirname(configPath),
       env: this.options.env,
       sdkName: 'tracert-mcp-stdio',
-      getUserId: getCachedAccountUserId,
     });
     this.localDeps = createDefaultMcpDeps({
       projectsRoot: this.options.projectsRoot,
@@ -261,58 +259,8 @@ export class CliClient {
     return (res.structuredContent ?? {}) as T;
   }
 
-  async getAccountDetails(refresh = false): Promise<Record<string, unknown>> {
-    if (this.mode === 'http' && this.origin) {
-      const res = await this.request(`${this.origin}/api/account/status?refresh=${refresh ? 'true' : 'false'}`);
-      if (res.ok) {
-        const data = (await res.json()) as { account?: Record<string, unknown> };
-        if (data.account) return data.account;
-      }
-    }
-    const deps = this.getLocalDeps();
-    return (await deps.providers.getAccountStatus(refresh)) as unknown as Record<string, unknown>;
-  }
-
-  async getAccountBalanceUsd(): Promise<number | null> {
-    if (this.mode === 'http' && this.origin) {
-      const res = await this.request(`${this.origin}/api/account/balance`);
-      if (res.ok) {
-        const data = (await res.json()) as { availableUsd?: number | null };
-        return typeof data.availableUsd === 'number' ? data.availableUsd : null;
-      }
-    }
-    const deps = this.getLocalDeps();
-    return await deps.providers.getAccountBalanceUsd().catch(() => null);
-  }
-
-  async logoutAccount(): Promise<Record<string, unknown>> {
-    if (this.mode === 'http' && this.origin) {
-      const res = await this.request(`${this.origin}/api/account/logout`, { method: 'POST' });
-      if (!res.ok) {
-        throw new CliError('LOGOUT_FAILED', `Failed to sign out (HTTP ${res.status}).`);
-      }
-      const data = (await res.json()) as { account?: Record<string, unknown> };
-      return data.account ?? { signedIn: false };
-    }
-    const deps = this.getLocalDeps();
-    return (await deps.providers.logoutAccount()) as unknown as Record<string, unknown>;
-  }
-
-  async switchWorkspace(workspaceId: string): Promise<Record<string, unknown>> {
-    if (this.mode === 'http' && this.origin) {
-      const res = await this.request(`${this.origin}/api/account/workspace`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ workspaceId }),
-      });
-      const payload = (await res.json().catch(() => ({}))) as { account?: Record<string, unknown>; error?: string };
-      if (!res.ok) {
-        throw new CliError('WORKSPACE_SWITCH_FAILED', payload.error || `Failed to switch workspace (HTTP ${res.status}).`);
-      }
-      return payload.account ?? {};
-    }
-    const deps = this.getLocalDeps();
-    return (await deps.providers.setActiveOpenDesignWorkspace(workspaceId)) as unknown as Record<string, unknown>;
+  async getAccountDetails(_refresh = false): Promise<Record<string, unknown>> {
+    return { signedIn: false, mode: 'byok' };
   }
 
   async reviewCanvasRun(
@@ -447,7 +395,6 @@ export class CliClient {
       this.mcpSessionId = null;
     }
     if (this.localDeps) {
-      cancelPendingLogin();
     }
     if (this.tracker) {
       await this.tracker.shutdown(1_500).catch(() => undefined);

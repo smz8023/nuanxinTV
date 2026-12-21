@@ -57,7 +57,6 @@ interface SharedSpecProps {
   effectiveModel?: ModelDescriptor;
   takes: NodeTake[];
   currentTake: number;
-  cost?: number;
   isRunning: boolean;
   onSelectTake: (index: number) => void;
   allowedAspectRatios: string[];
@@ -82,7 +81,6 @@ export const VideoSpecPopoverContent: React.FC<VideoSpecPopoverProps> = ({
   effectiveModel,
   takes,
   currentTake,
-  cost,
   isRunning,
   onSelectTake,
   allowedAspectRatios,
@@ -142,13 +140,6 @@ export const VideoSpecPopoverContent: React.FC<VideoSpecPopoverProps> = ({
       )}
 
       {takeSpecsContent}
-
-      {cost != null && cost > 0 && (
-        <div className="otv-spec-inline-row">
-          <span className="otv-spec-label">{isZh ? '当前版本费用' : 'Current take cost'}</span>
-          <span className="otv-spec-value">${cost.toFixed(4)}</span>
-        </div>
-      )}
 
       {!upscaler && (
         <div className="otv-spec-section">
@@ -351,7 +342,6 @@ export const ImageSpecPopoverContent: React.FC<SharedSpecProps> = ({
   effectiveModel,
   takes,
   currentTake,
-  cost,
   isRunning,
   onSelectTake,
   allowedAspectRatios,
@@ -403,13 +393,6 @@ export const ImageSpecPopoverContent: React.FC<SharedSpecProps> = ({
       )}
 
       {takeSpecsContent}
-
-      {cost != null && cost > 0 && (
-        <div className="otv-spec-inline-row">
-          <span className="otv-spec-label">{isZh ? '当前版本费用' : 'Current take cost'}</span>
-          <span className="otv-spec-value">${cost.toFixed(4)}</span>
-        </div>
-      )}
 
       {invalidUpscale && <div className="otv-spec-note">{upscaleWarning}</div>}
       {resChoices.length > 0 && (

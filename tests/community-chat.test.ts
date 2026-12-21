@@ -7,9 +7,8 @@ import { test } from 'node:test';
 import { createServer } from './fixtures/server.ts';
 import { resolveChromeBinary } from './helpers/browser.ts';
 import { manageOpenDesignFixture } from './opendesign-fixture.ts';
-import { communityChat } from '../web/src/i18n/community-chat.ts';
 
-test('the community entry follows the UI language in the top bar, help and settings', async t => {
+test('home, help, settings and plugins have no community invites or GitHub requests', async t => {
   const executablePath = resolveChromeBinary();
   const webDistDir = path.resolve(import.meta.dirname, '../web/dist');
   if (!executablePath || !existsSync(path.join(webDistDir, 'index.html'))) {
@@ -34,101 +33,37 @@ test('the community entry follows the UI language in the top bar, help and setti
   page.setDefaultTimeout(10_000);
   await page.setViewport({ width: 1280, height: 768 });
 
-  async function switchLanguage(language: 'zh' | 'en') {
-    await page.waitForSelector('[data-testid="sidebar-user-btn"]');
-    await page.click('[data-testid="sidebar-user-btn"]');
-    const option = '[data-testid="locale-' + language + '-btn"]';
-    await page.waitForSelector(option, { visible: true });
-    await page.click(option);
-    await page.keyboard.press('Escape');
-    await page.waitForSelector(option, { hidden: true });
+  const unwanted: string[] = [];
+  await page.setRequestInterception(true);
+  page.on('request', req => {
+    const target = new URL(req.url());
+    if (/(^|\.)(github\.com|feishu\.cn|discord\.gg|discord\.com)$/.test(target.hostname) ||
+        target.pathname.endsWith('/github-stars')) unwanted.push(target.host + target.pathname);
+    if (target.origin !== new URL(url).origin && !['blob:', 'data:'].includes(target.protocol)) return req.abort();
+    return req.continue();
+  });
+  async function checkPage(selector: string) {
+    await page.waitForSelector(selector, { visible: true });
+    const links = await page.evaluate(() => ({
+      text: document.body.innerText,
+      urls: Array.from(document.links, link => link.href).join('\n'),
+      controls: document.querySelectorAll('[data-testid="github-stars-link"], [data-testid="community-chat"]').length,
+    }));
+    assert.equal(links.controls, 0);
+    assert.doesNotMatch(links.text, /飞书|feishu|github|discord|OpenDesign/i);
+    assert.doesNotMatch(links.urls, /feishu\.cn|github\.com|discord\.(com|gg)/i);
   }
-
-  async function checkChat(container: string, platform: 'feishu' | 'discord') {
-    const trigger = container + ' [data-testid="community-chat"]';
-    const popup = '.otv-community-chat';
-    await page.waitForSelector(trigger, { visible: true });
-    assert.equal(await page.$$eval(trigger, els => els.length), 1);
-    const label = await page.$eval(trigger, el => el.textContent);
-    assert.equal(label, platform === 'feishu' ? communityChat['zh-CN'].label : 'Discord');
-    if (container === '.otv-row1-right') {
-      assert.equal(await page.$('.otv-home-sidebar [data-testid="community-chat"]'), null);
-      const aligned = await page.$eval(trigger, el => {
-        const button = el.getBoundingClientRect();
-        const stars = document.querySelector('[data-testid="github-stars-link"]')!.getBoundingClientRect();
-        const brand = document.querySelector('.otv-brand-lockup')!.getBoundingClientRect();
-        return brand.right <= button.left && button.right <= stars.left && stars.right <= innerWidth
-          && button.top === stars.top && button.height === stars.height;
-      });
-      assert.ok(aligned, 'Community and GitHub must fit side by side in the top right');
-    }
-    const tooltip = '.otv-icon-tooltip:popover-open';
-    await page.hover(trigger);
-    if (platform === 'feishu') {
-      await page.waitForSelector(popup + ' img', { visible: true });
-      assert.ok(await page.$eval(trigger + ' img', el => (el as HTMLImageElement).naturalWidth > 0));
-      await page.hover(popup + ' a');
-    } else {
-      await page.waitForSelector(tooltip);
-      assert.match(await page.$eval(tooltip, el => el.textContent ?? ''), /#opentv/);
-      if (container === '.otv-row1-right') {
-        assert.ok(await page.$eval(tooltip, (tip, button) => {
-          const rect = tip.getBoundingClientRect();
-          return rect.top > document.querySelector(button)!.getBoundingClientRect().bottom && rect.right <= innerWidth;
-        }, trigger));
-      }
-      await page.click(trigger);
-    }
-    await page.waitForSelector(popup + ' a', { visible: true });
-    assert.equal(await page.$(tooltip), null);
-    const links = await page.$$eval(popup + ' a', els => els.map(el => ({
-      href: el.getAttribute('href'), target: el.getAttribute('target'),
-    })));
-    assert.ok(links.every(link => link.target === '_blank'));
-    if (platform === 'feishu') {
-      assert.equal(links.length, 1);
-      assert.match(links[0].href!, /^https:\/\/applink\.feishu\.cn\/client\/chat\/chatter\/add_by_link\?link_token=.+/);
-      await page.waitForFunction(selector => document.querySelector<HTMLImageElement>(selector)?.naturalWidth, {}, popup + ' img');
-    } else {
-      assert.deepEqual(links.map(link => link.href), [
-        'https://discord.gg/mHAjSMV6gz',
-        'https://discord.com/channels/1479002485040480266/1583048898300215327',
-      ]);
-      assert.equal(await page.$(popup + ' img'), null);
-    }
-    if (platform === 'feishu') {
-      await page.mouse.move(1, 1);
-      await page.waitForSelector(popup, { hidden: true });
-      await page.focus(trigger);
-      await page.keyboard.press('Enter');
-      await page.waitForSelector(popup, { visible: true });
-    }
-    await page.keyboard.press('Escape');
-    await page.waitForSelector(popup, { hidden: true });
-  }
-
-  await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await switchLanguage('zh');
-  await checkChat('.otv-row1-right', 'feishu');
-  for (const width of [390, 320]) {
+  for (const [language, width] of [['zh', 1280], ['en', 390]] as const) {
     await page.setViewport({ width, height: 844 });
-    await checkChat('.otv-row1-right', 'feishu');
+    await page.goto(url + '/?lang=' + language, { waitUntil: 'domcontentloaded' });
+    await checkPage('[data-testid="home-view"]');
+    await page.click('.otv-home-help-fab');
+    await checkPage('.otv-modal-body');
+    await page.goto(url + '/plugins', { waitUntil: 'domcontentloaded' });
+    await checkPage('[data-testid="plugins-view"]');
+    await page.goto(url + '/settings/help', { waitUntil: 'domcontentloaded' });
+    await checkPage('.otv-sc-page .otv-sc-card');
+    assert.match(await page.evaluate(() => document.body.innerText), /诊断日志|diagnostic/i);
   }
-  await page.setViewport({ width: 1280, height: 768 });
-  await switchLanguage('en');
-  await checkChat('.otv-row1-right', 'discord');
-  await page.click('.otv-home-help-fab');
-  await checkChat('.otv-modal', 'discord');
-
-  await page.goto(url + '/settings/general', { waitUntil: 'domcontentloaded' });
-  for (const [locale, platform] of [['ja-JP', 'discord'], ['ko-KR', 'discord'], ['zh-CN', 'feishu']] as const) {
-    await page.waitForSelector('[data-testid="settings-language-select"]');
-    await page.click('[data-testid="settings-language-select"]');
-    const option = '[data-testid="settings-language-select-option-' + locale + '"]';
-    await page.waitForSelector(option);
-    await page.click(option);
-    await page.click('[data-testid="settings-nav-help"]');
-    await checkChat('.otv-sc', platform);
-    await page.click('[data-testid="settings-nav-general"]');
-  }
+  assert.deepEqual(unwanted, []);
 });

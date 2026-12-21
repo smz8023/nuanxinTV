@@ -73,8 +73,10 @@ for (const prefix of ['/api', '/api/opentv']) {
 
     if (prefix === '/api') {
       await json('/remake/sessions', z.object({ sessions: z.tuple([]) }));
-      // Reject invalid requests locally, before wallet access or a model download.
-      await json('/billing/recharge', z.object({ error: z.literal('invalid_selection') }), 400, 'POST', {});
+      const recharge = await app.request('/api/billing/recharge', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}',
+      });
+      assert.equal(recharge.status, 404);
       await json('/voice-companion/local-models/download', z.object({
         ok: z.literal(false), error: z.literal('missing model id'),
       }), 400, 'POST', {});

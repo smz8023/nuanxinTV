@@ -109,7 +109,6 @@ const DEMO_CHIPS_ZH = [
   '停一下，中止 Agent',
   '新建一个视频节点',
   '放大画布',
-  '打开飞书',
 ];
 
 const DEMO_CHIPS_EN = [
@@ -2839,16 +2838,6 @@ export function VoiceCompanion({ position, startListening, temporaryExpansion, o
 
   const availableVisionModels: FreefallModelOption[] = backendStatus?.visionModels || [
     {
-      spec: 'provider:opendesign-account:opendesign:deepseek-v4-flash-vision-exp',
-      label: 'DeepSeek V4 Flash Vision',
-      vendor: 'provider',
-      group: 'opendesign',
-      groupLabel: 'OpenDesign 云端账号',
-      model: 'opendesign:deepseek-v4-flash-vision-exp',
-      available: true,
-      note: '极速看屏 · 推荐',
-    },
-    {
       spec: 'builtin-local:qwen2.5-vl-7b',
       label: 'Qwen2.5-VL-7B (内置纯离线)',
       vendor: 'builtin-local',
@@ -3299,8 +3288,8 @@ export function VoiceCompanion({ position, startListening, temporaryExpansion, o
                   className="otv-sk-ghost-btn otv-tip-below otv-tip-right"
                   data-tip={
                     isZh
-                      ? '前往总设置配置 OpenDesign 账号或自定义 API Key 供应商'
-                      : 'Configure OpenDesign account or custom BYOK API keys in Settings'
+                      ? '前往设置配置模型供应商'
+                      : 'Configure a model provider in Settings'
                   }
                   onClick={() => {
                     setOpen(false);

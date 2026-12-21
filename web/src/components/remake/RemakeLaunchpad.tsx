@@ -1008,7 +1008,7 @@ export function RemakeLaunchpad({ onCreated, onOpenSession }: RemakeLaunchpadPro
                         .filter((m) => m.modality === 'image')
                         .map((m) => ({
                           value: m.id,
-                          label: m.priceLabel ? `${m.displayName} (${m.priceLabel})` : m.displayName,
+                          label: m.displayName,
                         })),
                     ]}
                     testId="remake-image-model-select"
@@ -1029,7 +1029,7 @@ export function RemakeLaunchpad({ onCreated, onOpenSession }: RemakeLaunchpadPro
                         .filter((m) => m.modality === 'video')
                         .map((m) => ({
                           value: m.id,
-                          label: m.priceLabel ? `${m.displayName} (${m.priceLabel})` : m.displayName,
+                          label: m.displayName,
                         })),
                     ]}
                     testId="remake-video-model-select"
@@ -1051,7 +1051,7 @@ export function RemakeLaunchpad({ onCreated, onOpenSession }: RemakeLaunchpadPro
                           .filter((m) => m.modality === 'audio')
                           .map((m) => ({
                             value: m.id,
-                            label: m.priceLabel ? `${m.displayName} (${m.priceLabel})` : m.displayName,
+                            label: m.displayName,
                           })),
                       ]}
                       testId="remake-audio-model-select"

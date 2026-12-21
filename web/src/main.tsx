@@ -5,8 +5,6 @@ import 'open-design-ui/styles.css';
 import './styles/tokens.css';
 import './styles/global.css';
 import './styles/toast.css';
-import './components/chrome/login-notice.css';
-import './components/billing/billing.css';
 import { App } from './App';
 import { ConnectionStatus, useServiceOffline } from './components/chrome/ConnectionStatus';
 import { initializeStore, useAppStore } from './store/useAppStore';

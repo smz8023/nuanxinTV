@@ -3,11 +3,9 @@ import { displayNodeLabel } from '@/utils/nodeVisuals';
 import { animateSpinner } from '@/utils/animateSpinner';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Handle, Position, useStore, useUpdateNodeInternals } from '@xyflow/react';
-import RiArrowRightUpLine from 'open-design-ui/icons/arrow-right-up-line';
 import RiErrorWarningLine from 'open-design-ui/icons/error-warning-line';
 import RiKey2Line from 'open-design-ui/icons/key-2-line';
 import RiLoader4Line from 'open-design-ui/icons/loader-4-line';
-import RiLoginBoxLine from 'open-design-ui/icons/login-box-line';
 import RiTimeLine from 'open-design-ui/icons/time-line';
 import { Button } from 'open-design-ui/button';
 import { cn } from 'open-design-ui/cn';
@@ -19,14 +17,10 @@ import {
 } from '@shared/canvas-ports';
 import { validateCanvasNodeMediaHealth } from '@shared/node-validation';
 import type { CanvasNodeData, NodeType } from '@shared/types';
-import { membership } from '@/i18n/membership';
-import { isPaidMultimodalPlan } from '@/utils/monetization';
-import { planLabel, useAppStore } from '@/store/useAppStore';
+import { useAppStore } from '@/store/useAppStore';
 import { useI18n } from '@/store/useI18n';
 import { formatUserError, isContentSafetyError } from '@/utils/errorDisplay';
-import { AttributedOutboundLink } from '../../common/AttributedOutboundLink';
-import { createTrackingEntryId, trackUiClick } from '@/tracking/tracert';
-import { useElementViewed } from '@/tracking/useElementViewed';
+import { trackUiClick } from '@/tracking/tracert';
 import { NodeGenerationOverlay } from '../../common/LoadingStates';
 import { focusCanvasNode, getNodeTypeIcon } from '../../drawers/NodeListDrawer';
 import { useCanvasInteraction } from '../CanvasInteractionContext';
@@ -83,9 +77,7 @@ export const NodeFrame: React.FC<NodeFrameProps> = ({
       : undefined,
   );
   const openSettings = useAppStore((s) => s.openSettings);
-  const canLogin = useAppStore(s => s.canLogin);
   const t = useI18n();
-  const loginOpenDesign = useAppStore((s) => s.loginOpenDesign);
   const [hovered, setHovered] = useState(false);
   const [readyPreview, setReadyPreview] = useState('');
   const asset = retryPreview ? data.outputAssets?.[0] : undefined;
@@ -122,43 +114,14 @@ export const NodeFrame: React.FC<NodeFrameProps> = ({
   const isBusy = isActive || isQueued;
   const isUploading = data.uploadState === 'uploading';
   const isError = data.status === 'error';
-  const pricingEnabled = useAppStore(s => s.runtimeConfig.featureFlags.pricingPageEnabled);
-  const errorHookId =
-    data.errorCode === 'insufficient_balance'
-      ? 'node_402_topup'
-      : data.errorCode === 'tier_limit_exceeded'
-        ? 'node_403_upgrade'
-        : data.errorCode === 'auth_expired'
-          ? 'session_expired_401'
-          : null;
-  const [errorEntryId, setErrorEntryId] = useState<string>(() => createTrackingEntryId());
-  useElementViewed(
-    Boolean(isError && errorHookId) && (pricingEnabled || data.errorCode === 'auth_expired'),
-    isError && errorHookId ? `node_err:${id}:${errorHookId}` : null,
-    'canvas_node_error',
-    data.errorCode === 'auth_expired' ? 'signin_cta' : 'paywall_cta',
-    errorHookId
-      ? {
-          hook_id: errorHookId,
-          entry_id: errorEntryId,
-          node_type: nodeType,
-          ...(activeProjectId ? { work_id: activeProjectId } : {}),
-        }
-      : undefined,
-  );
-  const tierFailure = data.errorCode === 'tier_limit_exceeded';
-  const currentPlan = useAppStore(s => tierFailure && s.accountStatus?.signedIn ? planLabel(s) : undefined);
-  const showTierUpgrade = currentPlan && !isPaidMultimodalPlan(currentPlan);
-  const errorMessage = tierFailure
-    ? membership[locale].tierFailure
-    : mediaLimitMessage(data.errorCode, isZh) ?? sanitizeUserErrorMessage(data.errorMessage, isZh);
+  const errorMessage = mediaLimitMessage(data.errorCode, isZh) ?? sanitizeUserErrorMessage(data.errorMessage, isZh);
   const rejectedInput = isError && !data.errorCode && (nodeType === 'video' || nodeType === 'image') &&
     !!errorMessage && isContentSafetyError(errorMessage);
   const hasOpenOrder = useAppStore(s => rejectedInput && nodeType === 'video' &&
     s.getActiveProject()?.videoOrders?.some(order => order.canvasId === s.activeCanvasId &&
       order.nodeId === id && (order.status === 'pending' || order.status === 'succeeded')));
   const errorSummary = data.errorCode === 'auth_expired'
-    ? isZh ? 'OpenDesign 登录已过期，提示词已保留' : 'OpenDesign session expired (prompt preserved)'
+    ? t.settings.configureModel
     : errorMessage || (isZh ? '生成失败，请重试' : 'Generation failed. Try again.');
   const isStale = data.status === 'completed' && data.stale === true;
   const nodeSnapshot = useMemo(
@@ -476,7 +439,7 @@ export const NodeFrame: React.FC<NodeFrameProps> = ({
 
       {isError && (() => {
         const isOtherWorkspaceTierFailure =
-          data.errorCode === 'tier_limit_exceeded' && !showTierUpgrade && Boolean(errorMessage);
+          data.errorCode === 'tier_limit_exceeded' && Boolean(errorMessage);
         const mediaLimitErr = isOtherWorkspaceTierFailure ? undefined : mediaLimitMessage(data.errorCode, isZh);
         const displayError =
           data.errorCode === 'auth_expired'
@@ -517,79 +480,23 @@ export const NodeFrame: React.FC<NodeFrameProps> = ({
               </Button>
             )}
             {(data.errorCode === 'insufficient_balance' ||
-              showTierUpgrade ||
+              data.errorCode === 'tier_limit_exceeded' ||
               data.errorCode === 'auth_expired') && (
               <div
                 style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--od-space-6)' }}
                 data-testid={`node-error-cta-${data.errorCode}`}
               >
-                {data.errorCode === 'insufficient_balance' && (
-                  <AttributedOutboundLink
-                    targetKind="billing_recharge"
-                    hookId="node_402_topup"
-                    entryId={errorEntryId}
-                    onEntryIdRotated={setErrorEntryId}
-                    area="canvas_node_error"
-                    element="node_402_topup"
-                    nodeType={nodeType}
-                    variant="primary"
-                    size="sm"
-                    icon={<RiArrowRightUpLine size={11} aria-hidden="true" />}
-                  >
-                    <span>{isZh ? '充值 / 升级' : 'Top up / Upgrade'}</span>
-                  </AttributedOutboundLink>
-                )}
-                {showTierUpgrade && (
-                  <AttributedOutboundLink
-                    targetKind="billing_plan"
-                    hookId="node_403_upgrade"
-                    entryId={errorEntryId}
-                    onEntryIdRotated={setErrorEntryId}
-                    area="canvas_node_error"
-                    element="node_403_upgrade"
-                    nodeType={nodeType}
-                    recommendedPlan="plus"
-                    variant="primary"
-                    size="sm"
-                    icon={<RiArrowRightUpLine size={11} aria-hidden="true" />}
-                  >
-                    <span>{isZh ? '升级 Plus 解锁' : 'Upgrade to Plus'}</span>
-                  </AttributedOutboundLink>
-                )}
-                {data.errorCode === 'auth_expired' && (
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    disabled={!canLogin}
-                    title={canLogin ? undefined : t.app.hostSignInUnavailable}
-                    icon={<RiLoginBoxLine size={11} aria-hidden="true" />}
-                    onClick={() => void loginOpenDesign({ hookId: 'session_expired_401', entryId: errorEntryId })}
-                  >
-                    <span>{isZh ? '重新登录' : 'Sign in again'}</span>
-                  </Button>
-                )}
-                {data.errorCode !== 'auth_expired' && (
                   <Button
                     type="button"
                     variant="secondary"
                     size="sm"
                     icon={<RiKey2Line size={11} aria-hidden="true" />}
                     onClick={() => {
-                      if (errorHookId) {
-                        trackUiClick('canvas_node_error', 'open_byok', {
-                          hook_id: errorHookId,
-                          entry_id: errorEntryId,
-                          node_type: nodeType,
-                          ...(activeProjectId ? { work_id: activeProjectId } : {}),
-                        });
-                      }
                       openSettings('providers');
                     }}
                   >
                     <span>{isZh ? '配置密钥' : 'Use Own Key'}</span>
                   </Button>
-                )}
               </div>
             )}
           </div>

@@ -1,7 +1,7 @@
 {
   "specVersion": "1",
   "name": "opentv",
-  "title": "OpenTV",
+  "title": "暖心TV",
   "version": "0.1.3",
   "od": {
     "kind": "product",
@@ -9,7 +9,7 @@
     "optionalCapabilities": ["models@1", "tracking@1", "chrome@1", "projects@1"],
     "app": {
       "mount": { "expose": "./App", "version": "1" },
-      "nav": [{ "path": "/", "label": "OpenTV" }]
+      "nav": [{ "path": "/", "label": "暖心TV" }]
     },
     "storage": {
       "schemaVersion": 1,

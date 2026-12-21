@@ -32,7 +32,7 @@ function modelInfo(row: LinkModel): AgentModelInfo {
 }
 
 // One source per turn. Bind the URL and credential to the same profile snapshot.
-export function createVelaModelSource(profile = getAgentLinkProfile()): AgentModelSource {
+export function createVelaModelSource(profile: ReturnType<typeof getAgentLinkProfile> = Promise.resolve(null)): AgentModelSource {
   const link = createLink(() => profile);
   return {
     id: 'opentv-vela',

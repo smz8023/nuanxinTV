@@ -153,8 +153,6 @@ export const UI_CLICK_REGISTRY = {
     switch_project_tab: { tier: 'navigation', navTarget: 'canvas' },
     close_project_tab: { tier: 'utility', navTarget: 'none' },
     open_project_switcher: { tier: 'navigation', navTarget: 'popover' },
-    open_feedback: { tier: 'core', navTarget: 'settings' },
-    open_github: { tier: 'navigation', navTarget: 'external' },
   },
   home_composer: {
     open_import_menu: { tier: 'core', navTarget: 'popover' },

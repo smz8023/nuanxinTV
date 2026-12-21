@@ -58,17 +58,8 @@ async function localResult<T>(run: () => T | Promise<T>): Result<T> {
   }
 }
 
-function toAccount(local: AccountStatus): Account {
-  const state = local.signedIn ? 'signed-in' : local.error ? 'unavailable' : 'signed-out';
-  const user = local.signedIn && local.userId
-    ? { id: local.userId, name: local.displayName, email: local.email }
-    : undefined;
-  return { state, user, local };
-}
-
-function localSummary(local: AccountStatus): BillingSummary {
-  if (!local.signedIn && local.error) return { available: false };
-  return { available: true, plan: (local.plan ?? local.billing?.planTier)?.toLowerCase(), balance: local.billing ? String(local.billing.balanceUsd) : null };
+function localSummary(_local: AccountStatus): BillingSummary {
+  return { available: false };
 }
 
 function isModality(kind: string): kind is ModelModality {
@@ -77,26 +68,19 @@ function isModality(kind: string): kind is ModelModality {
 
 export function createStandaloneCapabilities(
   api: StandaloneApi,
-  showPricing: (hookId?: string) => void,
+  _showPricing: (hookId?: string) => void,
   getDefaults: () => UserSettingsConfig['defaultModels'],
 ): Capabilities {
   return {
     session: {
-      getAccount: (params) => localResult(async () => toAccount(await api.getAccountStatus(params?.refresh))),
-    },
-    auth: {
-      login: (attribution) => localResult(async () => ({ started: true, account: toAccount(await api.startAccountLogin(attribution)) })),
-      selectWorkspace: api.selectAccountWorkspace
-        ? (id) => localResult(async () => toAccount(await api.selectAccountWorkspace!(id)))
-        : undefined,
-      logout: () => localResult(async () => ({ account: toAccount(await api.logoutAccount()) })),
+      getAccount: () => localResult<Account>(() => ({
+        state: 'signed-out',
+        local: { mode: 'byok', signedIn: false, connectorInstalled: false, checkedAt: new Date().toISOString() },
+      })),
     },
     billing: {
-      getSummary: (params) => localResult(async () => localSummary(await api.getAccountStatus(params?.refresh))),
-      openUpgrade: (params) => localResult(() => {
-        showPricing(params?.hookId);
-        return { opened: true };
-      }),
+      getSummary: () => localResult<BillingSummary>(() => ({ available: false })),
+      openUpgrade: () => localResult(() => ({ opened: false })),
     },
     models: {
       listModels: ({ kind, refresh } = {}, manual) => localResult<Catalog>(async () => {

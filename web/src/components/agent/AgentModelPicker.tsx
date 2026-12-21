@@ -1,3 +1,4 @@
+import { useI18n } from '../../store/useI18n';
 import { BRAND } from '@shared/brand';
 import type { Preferences } from '../../store/preferences';
 import { use } from 'react';
@@ -91,7 +92,7 @@ function canonicalizeAgentId(raw?: string): string {
 }
 
 function agentShortBadge(agent: LocalAgentInfo, isZh: boolean): string {
-  if (agent.id === 'opentv-native') return BRAND.displayName;
+  if (agent.id === 'opentv-native') return '';
   if (agent.id === 'codex') return 'Codex';
   if (agent.id === 'claude' || agent.id === 'openclaude') return 'Claude';
   if (agent.id === 'gemini') return 'Gemini';
@@ -133,6 +134,7 @@ export const AgentModelPicker = React.memo<AgentModelPickerProps>(({
   testId,
   trackingArea,
 }) => {
+  const t = useI18n();
   const allLocalAgents = useAppStore((s) => s.allLocalAgents);
   const localAgents = useAppStore((s) => s.localAgents);
   const { textModels: nativeTextModels } = useAgentTextModels('opentv-native', undefined, undefined, 'session');
@@ -189,19 +191,16 @@ export const AgentModelPicker = React.memo<AgentModelPickerProps>(({
     });
     const entry: LocalAgentInfo = {
       id: 'opentv-native',
-      label: isZh ? `${BRAND.displayName} 智能导演` : `${BRAND.displayName} Native`,
+      label: t.settings.customText,
       bin: 'builtin',
       installed: true,
       supportsMcp: true,
       auth: 'ready',
       models: items.map((i) => i.id),
       modelItems: items,
-      description: isZh
-        ? '内置原生视频导演引擎，直接操控画布节点、故事设定与成片剪辑'
-        : 'Built-in director engine for canvas workflows, story bibles, and video assembly',
     };
     return { nativeEntry: entry, nativeModelMetaMap: metaMap };
-  }, [nativeTextModels, signedIn, modelId, isZh]);
+  }, [nativeTextModels, signedIn, modelId, t]);
 
   const discoveredCliAgents = allLocalAgents.length > 0 ? allLocalAgents : localAgents;
 
@@ -213,7 +212,7 @@ export const AgentModelPicker = React.memo<AgentModelPickerProps>(({
         x.installed ? (x.auth === 'missing' ? 1 : 2) : 0;
       return score(b) - score(a);
     });
-    return [nativeEntry, ...sorted];
+    return nativeEntry.models?.length ? [nativeEntry, ...sorted] : sorted;
   }, [nativeEntry, discoveredCliAgents]);
 
   const visibleAgents = useMemo(() => {
@@ -236,7 +235,7 @@ export const AgentModelPicker = React.memo<AgentModelPickerProps>(({
 
   const isFavoritesTab = activeTab === FAVORITES_TAB_ID;
   const browsingAgent = !isFavoritesTab
-    ? allAgents.find((a) => a.id === activeTab) ?? activeAgent
+    ? allAgents.find((a) => a.id === activeTab) ?? visibleAgents[0] ?? nativeEntry
     : undefined;
 
   // Determine right-hand Thinking column target
@@ -372,22 +371,14 @@ export const AgentModelPicker = React.memo<AgentModelPickerProps>(({
 
   const commitSelection = (
     targetAgent: LocalAgentInfo,
-    targetModel: AgentModelOption | null,
+    targetModel: AgentModelOption,
     explicitLevel?: string,
     closeAfter?: boolean,
   ) => {
-    const nextModelId = targetModel ? targetModel.id : 'default';
-    const remembered = memory[targetAgent.id];
-    const nextReasoning =
-      explicitLevel !== undefined
-        ? explicitLevel
-        : targetModel
-          ? resolveReasoningForModel(
-              targetModel,
-              reasoning,
-              remembered?.modelId === targetModel.id ? remembered.reasoning : remembered?.reasoning,
-            )
-          : 'default';
+    const nextModelId = targetModel.id;
+    const nextReasoning = explicitLevel ?? resolveReasoningForModel(
+      targetModel, reasoning, memory[targetAgent.id]?.reasoning,
+    );
 
     const nextMem = {
       ...memory,
@@ -414,7 +405,7 @@ export const AgentModelPicker = React.memo<AgentModelPickerProps>(({
       targetAgent.id !== 'opentv-native' &&
       targetAgent.installed &&
       targetAgent.probeState === 'unchecked' &&
-      (!targetModel || targetModel.source === 'alias')
+      targetModel.source === 'alias'
     ) {
       void inspectLocalAgent(targetAgent.id);
     }
@@ -473,14 +464,6 @@ export const AgentModelPicker = React.memo<AgentModelPickerProps>(({
     }
   };
 
-  const toolCapableFallback = useMemo(() => {
-    return (
-      allAgents.find(
-        (a) => a.id === 'opentv-native' || (a.installed && a.auth !== 'missing' && agentSupportsOpenTvTools(a)),
-      ) ?? nativeEntry
-    );
-  }, [allAgents, nativeEntry]);
-
   const query = search.trim().toLowerCase();
 
   const favoriteRows = useMemo(() => {
@@ -512,32 +495,16 @@ export const AgentModelPicker = React.memo<AgentModelPickerProps>(({
     return saved;
   }, [isFavoritesTab, allAgents, favorites, query]);
 
-  const isNativeLoadingTrigger =
-    activeAgent.id === 'opentv-native' &&
-    modelsLoading &&
-    !selectedModelMeta &&
-    (!modelId || modelId === 'default');
-  const triggerPrimaryLabel = isNativeLoadingTrigger
-    ? isZh
-      ? '正在加载模型…'
-      : 'Loading models…'
-    : selectedModelMeta?.label ??
-      (modelId && modelId !== 'default' ? modelId : activeAgent.label);
-  const triggerSecondaryLabel = isNativeLoadingTrigger
-    ? ''
-    : activeReasoningMatched
-      ? formatReasoningLabel(activeReasoningMatched, isZh)
-      : modelId && modelId !== 'default'
-        ? compact && activeAgent.id === 'opentv-native'
-          ? ''
-          : agentShortBadge(activeAgent, isZh)
-        : isZh
-          ? '默认'
-          : 'Default';
+  const empty = !modelId || modelId === 'default' || (activeAgent.id === 'opentv-native' && !selectedModelMeta);
+  const triggerPrimaryLabel = empty
+    ? emptyLabel || t.settings.chooseChat
+    : selectedModelMeta?.label ?? modelId;
+  const triggerSecondaryLabel = empty ? '' : activeReasoningMatched
+    ? formatReasoningLabel(activeReasoningMatched, isZh)
+    : agentShortBadge(activeAgent, isZh);
   const triggerSecondaryTone = activeReasoningMatched ? 'reasoning' : activeAgent.id;
-  const triggerTooltip = activeReasoningMatched
-    ? `${activeAgent.label} · ${triggerPrimaryLabel} · ${formatReasoningLabel(activeReasoningMatched, isZh)}`
-    : `${activeAgent.label} · ${triggerPrimaryLabel}`;
+  const triggerTooltip = empty ? t.settings.chooseChatHint
+    : [activeAgent.label, triggerPrimaryLabel, activeReasoningMatched && triggerSecondaryLabel].filter(Boolean).join(' · ');
 
   const uninstalledCount = allAgents.filter((a) => !a.installed).length;
 
@@ -549,7 +516,7 @@ export const AgentModelPicker = React.memo<AgentModelPickerProps>(({
         ref={triggerRef}
         type="button"
         className="otv-picker-trigger otv-editor-toggle"
-        data-value={modelId}
+        data-value={empty ? '' : modelId}
         disabled={disabled}
         aria-expanded={open}
         aria-haspopup="dialog"
@@ -565,7 +532,7 @@ export const AgentModelPicker = React.memo<AgentModelPickerProps>(({
         title={triggerTooltip}
       >
         <span className="otv-picker-avatar" data-engine={activeAgent.id} aria-hidden="true">
-          <AgentAvatar agent={activeAgent} size="xs" preferMark />
+          {empty || activeAgent.id === 'opentv-native' ? <RiPlugLine size={14} /> : <AgentAvatar agent={activeAgent} size="xs" preferMark />}
         </span>
         <span className="otv-picker-model-name otv-truncate">{triggerPrimaryLabel}</span>
         {triggerSecondaryLabel && (
@@ -611,7 +578,7 @@ export const AgentModelPicker = React.memo<AgentModelPickerProps>(({
                 <div className="otv-picker-rail-agents">
                   {visibleAgents.map((ag) => {
                     const isTabActive = !isFavoritesTab && browsingAgent?.id === ag.id;
-                    const isCurrentEngine = canonicalAgentId === ag.id;
+                    const isCurrentEngine = !empty && canonicalAgentId === ag.id;
                     const probeState = getLocalAgentProbeState(ag);
                     const isSelectable = ag.installed && probeState !== 'auth_required';
                     const statusHint =
@@ -638,7 +605,7 @@ export const AgentModelPicker = React.memo<AgentModelPickerProps>(({
                         }}
                       >
                         <span className="otv-picker-rail-avatar" data-engine={ag.id} aria-hidden="true">
-                          <AgentAvatar agent={ag} size="sm" preferMark />
+                          {ag.id === 'opentv-native' ? <RiPlugLine size={15} /> : <AgentAvatar agent={ag} size="sm" preferMark />}
                         </span>
                       </Button>
                     );
@@ -805,15 +772,8 @@ export const AgentModelPicker = React.memo<AgentModelPickerProps>(({
                           m.id.toLowerCase().includes(query),
                       )
                     : allItems;
-                  const isDefaultSelected =
-                    canonicalAgentId === browsingAgent.id && (!modelId || modelId === 'default');
-                  const showDefaultRow =
-                    !query ||
-                    browsingAgent.label.toLowerCase().includes(query) ||
-                    'default'.includes(query) ||
-                    '默认'.includes(query);
                   const hasCustomSelected =
-                    !query &&
+                    !empty && !query &&
                     canonicalAgentId === browsingAgent.id &&
                     Boolean(modelId && modelId !== 'default') &&
                     !allItems.some((m) => m.id === modelId);
@@ -928,60 +888,7 @@ export const AgentModelPicker = React.memo<AgentModelPickerProps>(({
                                       ? `该 Agent 仅支持纯对话，无法直接操控画布节点与生成素材。`
                                       : `This Agent runs in chat-only mode and cannot control ${BRAND.displayName} canvas tools.`}
                                   </span>
-                                  <Button
-                                    variant="plain"
-                                    type="button"
-                                    className="otv-picker-cap-switch"
-                                    onClick={() => {
-                                      const memModel = memory[toolCapableFallback.id]?.modelId;
-                                      const fallbackModels = getAgentModelItems(toolCapableFallback);
-                                      const picked =
-                                        fallbackModels.find((m) => m.id === memModel) ??
-                                        fallbackModels[0] ??
-                                        null;
-                                      commitSelection(toolCapableFallback, picked, undefined, true);
-                                    }}
-                                  >
-                                    {isZh
-                                      ? `切换至 ${toolCapableFallback.label}`
-                                      : `Switch to ${toolCapableFallback.label}`}
-                                  </Button>
                                 </div>
-                              </div>
-                            )}
-
-                            {showDefaultRow && (
-                              <div
-                                className="otv-picker-model-row"
-                                data-active={isDefaultSelected || undefined}
-                              >
-                                <Button
-                                  variant="plain"
-                                  type="button"
-                                  role="option"
-                                  aria-selected={isDefaultSelected}
-                                  className="otv-picker-model-main"
-                                  onClick={() => commitSelection(browsingAgent, null, 'default', true)}
-                                >
-                                  <span
-                                    className="otv-picker-row-avatar"
-                                    data-engine={browsingAgent.id}
-                                    aria-hidden="true"
-                                  >
-                                    <AgentAvatar agent={browsingAgent} size="xs" preferMark />
-                                  </span>
-                                  <span className="otv-picker-model-text">
-                                    <strong className="otv-truncate">{browsingAgent.label}</strong>
-                                    <span className="otv-picker-tag" data-tone="default">
-                                      {isZh ? '默认' : 'Default'}
-                                    </span>
-                                  </span>
-                                </Button>
-                                {isDefaultSelected && (
-                                  <div className="otv-picker-model-end">
-                                    <RiCheckLine size={13} className="otv-picker-check" />
-                                  </div>
-                                )}
                               </div>
                             )}
 
@@ -1061,11 +968,6 @@ export const AgentModelPicker = React.memo<AgentModelPickerProps>(({
                                     </span>
                                     <span className="otv-picker-model-text">
                                       <strong className="otv-truncate">{item.label}</strong>
-                                      {nativeMeta?.priceLabel && !isDisabledModel && (
-                                        <span className="otv-picker-tag" data-tone="price">
-                                          {nativeMeta.priceLabel}
-                                        </span>
-                                      )}
                                       {isDisabledModel && (
                                         <span className="otv-picker-tag" data-tone="unavailable">
                                           {isZh ? '不可用' : 'Unavailable'}
@@ -1118,7 +1020,7 @@ export const AgentModelPicker = React.memo<AgentModelPickerProps>(({
                               );
                             })}
 
-                            {!query && browsingAgent.id === 'opentv-native' && filteredItems.length === 0 && (
+                            {!query && !hasCustomSelected && !isInspectingCurrent && filteredItems.length === 0 && (
                               <div className="otv-picker-unavailable">
                                 {modelsLoading ? (
                                   <>
@@ -1140,7 +1042,7 @@ export const AgentModelPicker = React.memo<AgentModelPickerProps>(({
                                       className="otv-picker-empty-cta"
                                       onClick={() => {
                                         setOpen(false);
-                                        openModal('settings', 'models');
+                                        openModal('settings', isLocalCli ? 'local' : 'providers');
                                       }}
                                     >
                                       <RiPlugLine size={12} />
@@ -1151,7 +1053,7 @@ export const AgentModelPicker = React.memo<AgentModelPickerProps>(({
                               </div>
                             )}
 
-                            {query && !showDefaultRow && filteredItems.length === 0 && (
+                            {query && filteredItems.length === 0 && (
                               <div className="otv-picker-unavailable">
                                 <p className="otv-picker-muted">
                                   {isZh ? '没有匹配的模型' : 'No matching models'}
@@ -1221,11 +1123,11 @@ export const AgentModelPicker = React.memo<AgentModelPickerProps>(({
                 className="otv-picker-foot-btn"
                 onClick={() => {
                   setOpen(false);
-                  openModal('settings', 'local');
+                  openModal('settings', 'providers');
                 }}
               >
                 <RiRobot2Line size={13} />
-                <span>{isZh ? '管理本地 Agent 与默认模型' : 'Manage Local Agents'}</span>
+                <span>{t.settings.openProviders}</span>
                 <RiArrowRightUpLine size={12} />
               </Button>
             </div>

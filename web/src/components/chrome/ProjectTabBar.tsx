@@ -1,86 +1,22 @@
 import { BRAND } from '@shared/brand';
-import { visibleInterval } from '@/utils/visibleInterval';
 import { API_ENV } from '@shared/api-environment';
 import { Badge } from 'open-design-ui/badge';
-import { PortalContainer } from "../../productRoot";
 import { useWindowInsets } from './useWindowInsets';
-import { use, useEffect, useState } from 'react';
 import RiArrowDownSLine from 'open-design-ui/icons/arrow-down-s-line';
-import RiArrowRightLine from 'open-design-ui/icons/arrow-right-line';
-import RiChat3Line from 'open-design-ui/icons/chat-3-line';
 import RiCloseLine from 'open-design-ui/icons/close-line';
 import RiKanbanView from 'open-design-ui/icons/kanban-view';
 import RiHome4Line from 'open-design-ui/icons/home-4-line';
 import { Button } from 'open-design-ui/button';
-import { Divider } from 'open-design-ui/divider';
 import { ProjectSwitcher } from '@/components/chrome/ProjectSwitcherEntry';
 import { IconButton } from 'open-design-ui/icon-button';
-import GitHubIcon from 'open-design-ui/icons/github-fill';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { buildWorkspacePath, parseWorkspacePath, pathToHomeTab } from '../../router/paths';
-import { confirmCanvasLeave, showPricing, useAppStore } from '../../store/useAppStore';
+import { confirmCanvasLeave, useAppStore } from '../../store/useAppStore';
 import { useI18n } from '../../store/useI18n';
 import { trackUiClick } from '../../tracking/tracert';
-import { useElementViewed } from '../../tracking/useElementViewed';
-import {
-  OPENTV_GITHUB_REPOSITORY,
-  peekRepositoryStars,
-  readRepositoryStars,
-  STARS_REFRESH_MS,
-} from '../../utils/githubRepository';
-import { canOpenPricingPage } from '../billing/Billing';
-import { CommunityChat } from '../common/CommunityChat';
 import { OpenTvMark } from '../common/OpenTvMark';
-import { GlobalAccountMenu } from './GlobalAccountMenu';
+import RiSettings3Line from 'open-design-ui/icons/settings-3-line';
 import { useProjectActions } from './ProjectActions';
-
-const compactStars = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
-
-function GitHubStarLink() {
-  const mounted = use(PortalContainer) !== undefined;
-  const locale = useAppStore((s) => s.locale);
-  const [stars, setStars] = useState(peekRepositoryStars);
-
-  useEffect(() => {
-    if (mounted) return;
-    let cancelled = false;
-    const refresh = () => {
-      if (document.visibilityState === 'hidden') return;
-      void readRepositoryStars().then((value) => {
-        if (!cancelled) setStars(value);
-      });
-    };
-    const stop = visibleInterval(refresh, STARS_REFRESH_MS);
-    return () => {
-      cancelled = true;
-      stop();
-    };
-  }, [mounted]);
-
-  const action = locale === 'zh-CN' ? `在 GitHub 上为 ${BRAND.displayName} 点 Star` : `Star ${BRAND.displayName} on GitHub`;
-  const label = stars === undefined ? action : `${action} · ${stars.toLocaleString(locale)}`;
-  return (
-    <a
-      className="otv-header-pill otv-github-stars"
-      data-odui-component="link-button"
-      data-icon-tooltip-side="bottom"
-      data-testid="github-stars-link"
-      href={OPENTV_GITHUB_REPOSITORY}
-      target="_blank"
-      rel="noopener noreferrer"
-      title={label}
-      aria-label={label}
-      onClick={() => trackUiClick('project_tab_bar', 'open_github')}
-    >
-      <GitHubIcon size={15} aria-hidden="true" />
-      {stars !== undefined && (
-        <span className="otv-github-stars-count" aria-hidden="true">
-          {compactStars.format(stars)}
-        </span>
-      )}
-    </a>
-  );
-}
 
 // Wrapped notices can take more than one title row. Keep the sibling toast stack
 // aligned across window resizing, language changes and live config updates.
@@ -103,12 +39,8 @@ export function ProjectTabBar() {
   const navigate = useNavigate();
 
   const notices = useAppStore(s => s.runtimeConfig.notices);
-  const showAnnouncement = useAppStore(s =>
-    !s.announcementDismissed && s.runtimeConfig.featureFlags.pricingPageEnabled && !notices.length);
-  const hasBanner = showAnnouncement || notices.length > 0;
-  const dismissAnnouncement = useAppStore((s) => s.dismissAnnouncement);
+  const hasBanner = notices.length > 0;
   const homeTab = pathToHomeTab(location.pathname);
-  const isHome = homeTab === 'home';
 
   const { projects, navigateToProject, busy, handleQuickNew } = useProjectActions();
   const openProjectIds = useAppStore((s) => s.openProjectIds);
@@ -116,22 +48,8 @@ export function ProjectTabBar() {
   const locale = useAppStore((s) => s.locale);
   const closeProjectTab = useAppStore((s) => s.closeProjectTab);
   const openModal = useAppStore((s) => s.openModal);
-  const pricing = useAppStore(showPricing);
-  const openPricingPage = useAppStore(s => s.openPricingPage);
-  const inPortal = use(PortalContainer) !== undefined;
-  const standalone = useAppStore(s => s.standalone);
-  const hasPricingPage = pricing && !inPortal && canOpenPricingPage(standalone);
-
   const parsedWorkspace = parseWorkspacePath(location.pathname);
   const windowInsets = useWindowInsets();
-  useElementViewed(
-    showAnnouncement,
-    showAnnouncement ? 'home_banner:promo' : null,
-    'home_banner',
-    'promo_banner',
-    { hook_id: 'home_banner_pricing' },
-  );
-
   const handleCloseTab = async (pid: string) => {
     if (useAppStore.getState().activeProjectId === pid && !await confirmCanvasLeave()) return;
     const result = closeProjectTab(pid);
@@ -144,7 +62,7 @@ export function ProjectTabBar() {
   };
 
   // Keep space for window controls when the desktop title bar has no announcement.
-  const sidebarOnly = homeTab && !isHome && (!windowInsets || hasBanner)
+  const sidebarOnly = homeTab && (!windowInsets || hasBanner)
     && !projects.some(project => openProjectIds.includes(project.id));
 
   const tabBar = (
@@ -288,33 +206,12 @@ export function ProjectTabBar() {
         )}
       </div>
 
-      <div className="otv-row1-right">
-        {isHome && (
-          <>
-            <CommunityChat header />
-            <GitHubStarLink />
-          </>
-        )}
-
-        {parsedWorkspace && (
-          <>
-            <IconButton
-              type="button"
-              variant="ghost"
-              size="xs"
-              onClick={() => {
-                trackUiClick('project_tab_bar', 'open_feedback');
-                openModal('settings', 'feedback');
-              }}
-              title={t.app.feedback}
-              aria-label={t.app.feedback}
-              icon={<RiChat3Line size={14} aria-hidden="true" />}
-            />
-            <Divider orientation="vertical" style={{ height: 14, margin: '0 var(--od-space-2)' }} />
-            <GlobalAccountMenu />
-          </>
-        )}
-      </div>
+      {parsedWorkspace && (
+        <div className="otv-row1-right">
+          <IconButton type="button" variant="ghost" size="xs" title={t.app.settings} aria-label={t.app.settings}
+            icon={<RiSettings3Line size={15} aria-hidden="true" />} onClick={() => openModal('settings', 'providers')} />
+        </div>
+      )}
     </header>
   );
 
@@ -327,40 +224,6 @@ export function ProjectTabBar() {
               <span key={index}>{locale === 'zh-CN' && notice.zh ? notice.zh : notice.en}</span>
             ))}
           </div>
-        </aside>
-      )}
-      {showAnnouncement && (
-        <aside className="otv-announcement" style={windowInsets}>
-          <div className="otv-announcement-content">
-            <span className="otv-announcement-copy">{t.home.announcement}</span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              disabled={!pricing}
-              title={pricing ? undefined : t.app.hostBillingUnavailable}
-              onClick={() => {
-                if (hasPricingPage) return openPricingPage('home_banner_pricing');
-                trackUiClick('home_banner', 'open_pricing', { hook_id: 'home_banner_pricing' });
-                openModal('pricing', undefined, 'home_banner_pricing');
-              }}
-            >
-              {t.home.viewModels}
-              <RiArrowRightLine size={13} aria-hidden="true" />
-            </Button>
-          </div>
-          <IconButton
-            type="button"
-            variant="ghost"
-            size="xs"
-            onClick={() => {
-              trackUiClick('home_banner', 'dismiss');
-              dismissAnnouncement();
-            }}
-            aria-label={t.home.dismissBanner}
-            data-testid="dismiss-banner"
-            icon={<RiCloseLine size={14} aria-hidden="true" />}
-          />
         </aside>
       )}
       {tabBar}

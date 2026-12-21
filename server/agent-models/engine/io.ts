@@ -1,3 +1,4 @@
+import { constants } from 'node:fs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
@@ -112,7 +113,10 @@ export async function atomicWrite(file: string, data: Buffer | string, beforeRen
   assertLocked();
   await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
   const temp = file + '.tmp-' + tempId;
-  const handle = await open(temp, 'wx', 0o600);
+  // Node's permission mode disables fsync. Request synchronous writes on open instead.
+  const synchronous = !!process.permission;
+  const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_SYNC;
+  const handle = await open(temp, synchronous ? flags : 'wx', 0o600);
   try {
     try {
       if (isPrivate && restrict) {
@@ -123,7 +127,7 @@ export async function atomicWrite(file: string, data: Buffer | string, beforeRen
         });
       }
       await handle.writeFile(data);
-      await handle.sync();
+      if (!synchronous) await handle.sync();
     } finally {
       await handle.close();
     }

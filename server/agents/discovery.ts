@@ -31,7 +31,7 @@ export interface BuiltinAgentDef {
   discovery: AgentDiscoveryKind;
   defaultModels: string[];
   description: string;
-  website: string;
+  website?: string;
   loginArgs?: string[];
   loginHint?: string;
   startArgs?: string[];
@@ -76,7 +76,6 @@ export const BUILTIN_LOCAL_AGENTS: BuiltinAgentDef[] = [
     loginArgs: ['login'],
     defaultModels: ['gpt-6.3-astra', 'gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6-astra'],
     description: 'OpenAI Codex CLI (`codex app-server` / `codex exec --json`) with workspace access & MCP.',
-    website: 'https://github.com/openai/codex',
     loginHint: 'Run `codex login` in your terminal',
   },
   {
@@ -88,7 +87,6 @@ export const BUILTIN_LOCAL_AGENTS: BuiltinAgentDef[] = [
     discovery: 'help',
     defaultModels: ['default', 'deepseek-flash', 'deepseek-v4.1-flash-1214', 'deepseek-v4.1-flash', 'deepseek-v4.1', 'deepseek-chat', 'deepseek-v4-pro'],
     description: 'DeepSeek Harness CLI (`dsh --profile headless`) with Cordis plugin & MCP support.',
-    website: 'https://github.com/deepseek-ai/dsh',
     loginHint: `Set DEEPSEEK_API_KEY in the environment that launches ${BRAND.displayName}`,
   },
   {
@@ -115,7 +113,6 @@ export const BUILTIN_LOCAL_AGENTS: BuiltinAgentDef[] = [
     acpArgs: ['acp'],
     defaultModels: ['kimi-k2', 'kimi-k2-thinking'],
     description: 'Moonshot Kimi Code CLI agent.',
-    website: 'https://github.com/MoonshotAI/kimi-code',
     loginHint: 'Run `/login` inside Kimi Code',
   },
   {
@@ -146,7 +143,6 @@ export const BUILTIN_LOCAL_AGENTS: BuiltinAgentDef[] = [
     modelFlag: '--model',
     defaultModels: ['gemini-2.5-pro', 'gemini-2.5-flash'],
     description: 'Google Gemini CLI agent.',
-    website: 'https://github.com/google-gemini/gemini-cli',
     loginHint: 'Sign in on first launch',
   },
   {
@@ -168,7 +164,7 @@ export const BUILTIN_LOCAL_AGENTS: BuiltinAgentDef[] = [
   },
   {
     id: 'copilot',
-    label: 'GitHub Copilot CLI',
+    label: 'Copilot CLI',
     bin: 'copilot',
     icon: 'copilot',
     supportsMcp: true,
@@ -176,8 +172,7 @@ export const BUILTIN_LOCAL_AGENTS: BuiltinAgentDef[] = [
     acpArgs: ['--acp'],
     modelFlag: '--model',
     defaultModels: ['claude-sonnet-4.5', 'gpt-5'],
-    description: 'GitHub Copilot CLI agent.',
-    website: 'https://github.com/github/copilot-cli',
+    description: 'Copilot CLI agent.',
     loginHint: 'Run `/login` inside Copilot CLI',
   },
   {
@@ -191,7 +186,6 @@ export const BUILTIN_LOCAL_AGENTS: BuiltinAgentDef[] = [
     modelFlag: '--model',
     defaultModels: ['qwen3-coder-plus'],
     description: 'Alibaba Qwen Code CLI agent.',
-    website: 'https://github.com/QwenLM/qwen-code',
     loginHint: 'Sign in on first launch',
   },
   {
@@ -205,7 +199,6 @@ export const BUILTIN_LOCAL_AGENTS: BuiltinAgentDef[] = [
     modelFlag: '--model',
     defaultModels: ['default'],
     description: 'Pi coding agent.',
-    website: 'https://github.com/badlogic/pi-mono',
     loginHint: 'Run `/login` inside Pi',
   },
   {
@@ -264,7 +257,6 @@ export const BUILTIN_LOCAL_AGENTS: BuiltinAgentDef[] = [
     acpArgs: [],
     defaultModels: ['devstral'],
     description: 'Mistral Vibe CLI agent.',
-    website: 'https://github.com/mistralai/mistral-vibe',
     loginHint: 'Configure using the official Mistral Vibe guide',
   },
   {
@@ -410,7 +402,6 @@ export const BUILTIN_LOCAL_AGENTS: BuiltinAgentDef[] = [
     modelFlag: '--model',
     defaultModels: ['default'],
     description: 'DeepSeek TUI / CodeWhale CLI agent.',
-    website: 'https://github.com/Hmbown/CodeWhale',
     loginHint: 'Configure using the official guide',
   },
   {
@@ -424,7 +415,6 @@ export const BUILTIN_LOCAL_AGENTS: BuiltinAgentDef[] = [
     modelFlag: '--model',
     defaultModels: ['default'],
     description: 'DeepSeek Reasonix CLI agent.',
-    website: 'https://github.com/esengine/DeepSeek-Reasonix',
     loginHint: 'Configure using the official guide',
   },
   {
@@ -450,7 +440,6 @@ export const BUILTIN_LOCAL_AGENTS: BuiltinAgentDef[] = [
     acpArgs: ['--acp'],
     defaultModels: ['default'],
     description: 'Cline CLI agent.',
-    website: 'https://github.com/cline/cline',
     loginHint: 'Configure using the official Cline guide',
   },
   {

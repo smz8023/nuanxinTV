@@ -1,4 +1,5 @@
-import { BRAND, BRAND_HOST } from '../shared/brand.ts';
+import { shareCard } from '../web/src/i18n/share-card.ts';
+import { BRAND } from '../shared/brand.ts';
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -93,25 +94,12 @@ async function fileToDataUri(filePath, mime) {
 }
 
 function buildOgHtml({ locale, canvasPreviewUri, neonThumbUri, changanThumbUri }) {
-  const isZh = locale === 'zh';
-  const badgeText = isZh
-    ? `Higgsfield &amp; LibTV 开源替代 · ${BRAND_HOST}`
-    : `Open-Source Higgsfield &amp; LibTV Alternative · ${BRAND_HOST}`;
-  const headline = isZh
-    ? '让推理 Agent 导演每一帧<br><span class="accent">1/10 成本</span>做出生产级短剧与漫剧'
-    : 'Code-to-Everything AI Video Studio<br><span class="accent">1/10-Cost</span> Short Dramas &amp; Motion Comics';
-  const subcopy = isZh
-    ? '无限画布与故事板双视图 · GPT 6.3 Astra / Codex / Antigravity 编排 MiniMax H3、HappyWan 与 MAGI-2，本地文件夹即工程，一键合成带 SRT 字幕的成品 MP4。'
-    : 'Infinite Canvas ↔ Storyboard Studio · Pair GPT 6.3 Astra, Codex &amp; Antigravity with MiniMax H3 ($0.015/s), HappyWan &amp; MAGI-2. Local-first projects, built-in MCP tools &amp; FFmpeg SRT export.';
-  const pills = isZh
-    ? ['MiniMax H3 $0.015/s', 'HappyWan $0.045/s', 'MAGI-2', '内置 MCP 工具']
-    : ['MiniMax H3 $0.015/s', 'HappyWan $0.045/s', 'MAGI-2', 'Built-in MCP Tools'];
-  const stat1Label = isZh ? '实测视频降本' : 'Verified Video Savings';
-  const stat1Val = isZh ? '最高省 76%' : 'Up to 76% Less';
-  const stat2Label = isZh ? '单集 60s 预算' : '60s Episode Cost';
-  const stat2Val = '~$1.50 – $3.50';
-  const caption1 = isZh ? '霓虹雨夜 · 9:16 短剧 ($0.338)' : 'Neon Rain · 9:16 Drama ($0.338)';
-  const caption2 = isZh ? '赛博长安 · 16:9 漫剧 (Codex)' : 'Cyber Chang’an · Comic (Codex)';
+  const headlineSize = { zh: '37px', en: '31.5px' }[locale];
+  const name = BRAND.displayName.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  const wordmark = name.replace(/TV$/, '<span>TV</span>');
+  const {
+    badgeText, headline, subcopy, pills, stat1Label, stat1Val, stat2Label, stat2Val, caption1, caption2,
+  } = shareCard[locale];
 
   return `<!doctype html>
 <html>
@@ -187,7 +175,7 @@ function buildOgHtml({ locale, canvasPreviewUri, neonThumbUri, changanThumbUri }
     border: 1px solid rgba(139, 117, 255, 0.38);
   }
   h1 {
-    font-size: ${isZh ? '37px' : '31.5px'};
+    font-size: ${headlineSize};
     line-height: 1.24;
     font-weight: 800;
     letter-spacing: -0.6px;
@@ -271,7 +259,10 @@ function buildOgHtml({ locale, canvasPreviewUri, neonThumbUri, changanThumbUri }
   .dot-r { background: #ff5f57; }
   .dot-y { background: #febc2e; }
   .dot-g { background: #28c840; }
+  .studio-canvas { overflow: hidden; }
   .studio-img {
+    transform: scale(1.52);
+    transform-origin: 18% 50%;
     display: block;
     width: 100%;
     height: 325px;
@@ -320,7 +311,7 @@ function buildOgHtml({ locale, canvasPreviewUri, neonThumbUri, changanThumbUri }
     <div class="left">
       <div class="brand-row">
         <div class="logo-box">${OG_MARK_SVG}</div>
-        <div class="brand-name">Open<span>TV</span></div>
+        <div class="brand-name">${wordmark}</div>
         <div class="pill-top">${badgeText}</div>
       </div>
       <h1>${headline}</h1>
@@ -346,7 +337,7 @@ function buildOgHtml({ locale, canvasPreviewUri, neonThumbUri, changanThumbUri }
           <span class="dot dot-y"></span>
           <span class="dot dot-g"></span>
         </div>
-        <img class="studio-img" src="${canvasPreviewUri}" />
+        <div class="studio-canvas"><img class="studio-img" src="${canvasPreviewUri}" /></div>
       </div>
       <div class="thumbs-row">
         <div class="thumb-card">

@@ -394,7 +394,7 @@ export function ModelManagerPanel() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--od-space-8)' }}>
                   <ProviderAvatar provider={p} size="sm" />
                   <strong>{p.name}</strong>
-                  <span className="otv-badge">{p.kind}</span>
+                  {p.kind !== 'lingke' && <span className="otv-badge">{p.kind}</span>}
                   {p.hasApiKey && !d.apiKey && (
                     <span className="otv-badge otv-badge-success">
                       Key: {p.apiKeyPreview ?? 'configured'}
@@ -436,7 +436,7 @@ export function ModelManagerPanel() {
                     {saving ? (locale === 'zh-CN' ? '保存中...' : 'Saving...') : t.settings.saveProvider}
                   </Button>
 
-                  {p.id !== 'atlascloud' && p.id !== 'opendesign-account' && (
+                  {p.id !== 'atlascloud' && p.kind !== 'lingke' && p.id !== 'opendesign-account' && (
                     <IconButton
                       type="button"
                       variant="ghost"
@@ -480,7 +480,7 @@ export function ModelManagerPanel() {
                     </div>
                   </div>
 
-                  <div className="otv-form-stack">
+                  {p.kind !== 'lingke' && <div className="otv-form-stack">
                     <label className="otv-muted" style={{ fontSize: 'var(--od-text-xs)' }}>Base URL</label>
                     <input
                       className="otv-input"
@@ -489,7 +489,7 @@ export function ModelManagerPanel() {
                       onChange={(e) => setDraft(p, { baseUrl: e.target.value })}
                       placeholder={p.kind === 'atlascloud' ? 'https://api.atlascloud.ai' : 'https://api.openai.com/v1'}
                     />
-                  </div>
+                  </div>}
                 </div>
               )}
 
@@ -585,12 +585,12 @@ export function ModelManagerPanel() {
                     className="otv-subtle"
                     style={{ fontSize: 'var(--od-text-xs)', fontFamily: 'var(--otv-font-mono)', overflow: 'hidden', textOverflow: 'ellipsis' }}
                   >
-                    {m.id}
+                    {m.id.replace(/^lingke:/, '')}
                   </div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--od-space-6)', flexShrink: 0 }}>
                   {m.priceLabel && <span className="otv-badge otv-badge-gold">{m.priceLabel}</span>}
-                  <span className="otv-badge">{m.providerId}</span>
+                  {m.providerId !== 'lingke' && <span className="otv-badge">{m.providerId}</span>}
                 </div>
               </div>
             );

@@ -1,3 +1,4 @@
+import { studioRole } from '../platform/studioSpace.ts';
 import { createConfirmationRequest, type ConfirmationState } from './appConfirmation';
 import { BRAND } from '../../../shared/brand.ts';
 import { safeAuthorizationUrl, type LoginError } from '../../../shared/account-login.ts';
@@ -27,12 +28,10 @@ import {
   sessionBelongsToCanvas,
   summarizeAgentSession,
 } from '@shared/agent-session-utils';
-import { defaultAgentId, normalizeAgentId, selectableAgents, selectCliModels } from '@shared/agent-selection';
+import { defaultAgentId, normalizeAgentId, selectableAgents } from '@shared/agent-selection';
 import type { WorkflowScope } from '@shared/workflow-scope';
 import type { planCheckout } from './checkout-refresh';
 import { checkBrowserLoginOnce, pollBrowserLogin } from './login-poll';
-declare const __OPENTV_MOUNTED__: boolean;
-const mountedBuild = typeof __OPENTV_MOUNTED__ !== 'undefined' && __OPENTV_MOUNTED__;
 import { readLastAgentSelection, writeLastAgentSelection, type RememberedAgentSelection } from '../utils/agentSelectionMemory';
 import {
   computeAlignedPositions,
@@ -65,9 +64,7 @@ import {
 import type {
   AccountStatus,
   AgentExecutionMode,
-  AgentExplicitSettings,
-  AgentFollowUpMode,
-  AgentMessage,
+  AgentExplicitSettings, AgentMessage,
   AgentPermissionMode,
   AgentSession,
   AgentTaskSummary,
@@ -96,7 +93,7 @@ import type {
   UsageAnalyticsSummary,
   UserSettingsConfig,
   WorkflowJob,
-  WorkflowTemplate,
+WorkflowTemplate
 } from '@shared/types';
 import { safeRechargeUrl, type LinkBilling } from '@shared/link-billing';
 import { api, ApiError, JobCancelledError, observeJobs, type AgentTurnInput, type HealthResponse, type McpConfigResponse } from '../api/client';
@@ -121,7 +118,8 @@ import { sanitizeUserErrorMessage } from '@shared/media-limit';
 import type { ProviderSetupPendingAction } from '../components/modals/ProviderSetupModal';
 import type { WorkflowErrors } from './runPreflight';
 import type { WorkflowActionContext } from './workflowActions';
-
+declare const __OPENTV_MOUNTED__: boolean;
+const mountedBuild = typeof __OPENTV_MOUNTED__ !== 'undefined' && __OPENTV_MOUNTED__;
 export type { ThemeMode };
 export type { HomeTab, ViewMode };
 export type SettingsSection =
@@ -138,14 +136,11 @@ export type SettingsSection =
   | 'privacy'
   | 'help'
   | 'about';
-
 export function normalizeSettingsSection(section?: string): SettingsSection {
   switch (section) {
     case 'account':
-      return 'account';
     case 'usage':
     case 'subscription':
-      return 'usage';
     case 'providers':
     case 'models':
       return 'providers';
@@ -1141,8 +1136,7 @@ interface StoreHost {
 
 // Project bundles include drafts, even when there is no rendered media to stitch.
 export const canOpenExport = (state: AppState) => Boolean(state.getActiveCanvas()?.nodes.length);
-export const showPricing = (state: AppState) => state.standalone
-  ? state.runtimeConfig.featureFlags.pricingPageEnabled : state.billing.available;
+export const showPricing = (_state: AppState) => false;
 export const showAccountAction = (state: AppState) => state.accountStatus?.signedIn ? state.canLogout : state.canLogin;
 export const planLabel = (state: AppState) =>
   state.standalone ? state.accountStatus?.plan ?? state.accountStatus?.billing?.planTier
@@ -4010,6 +4004,7 @@ function createAppStore(
   },
 
   refreshMcpConfig: async (reason) => {
+    if (studioRole === 'member') return;
     if (!mountedBuild && reason === 'recovered') {
       mcpSession++;
       set({ mcpConfig: null });
@@ -4784,7 +4779,7 @@ function createAppStore(
       ? formatUserError(sanitizedMessage, get().locale, { context: 'toast' })
       : sanitizedMessage;
     if (shouldFormat && displayMessage !== message) {
-      console.warn('[OpenTV error]', message);
+      console.warn(`[${BRAND.displayName} error]`, message);
     }
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const previous = get().toasts.find(t => !billing && !t.billing && t.kind === kind && t.message === displayMessage);

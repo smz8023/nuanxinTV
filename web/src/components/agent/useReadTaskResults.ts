@@ -1,8 +1,9 @@
+import { privateKey } from '../../platform/studioSpace.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AgentTaskSummary } from '@shared/types';
 import { api } from '@/api/client';
 
-const STORAGE_KEY = 'opentv.agent.readTurnIds.v1';
+const STORAGE_KEY = privateKey('opentv.agent.readTurnIds.v1');
 
 function readStoredMap(): Record<string, string> {
   try {

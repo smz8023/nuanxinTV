@@ -16,12 +16,9 @@ import { resolveAgentBrandId } from '@shared/brand-icons';
 import { formatReasoningLabel, getAgentModelItems, getLocalAgentProbeState } from '@shared/agent-utils';
 import { Button, buttonClasses, buttonSizes } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
-import type { LocalAgentInfo } from '@shared/types';
 import { useAppStore } from '../../store/useAppStore';
-import type { AgentModelsStatus } from '@shared/agent-models';
-import { AgentAvatar, ModelAvatar, ProviderAvatar } from '../common/BrandIcons';
+import { AgentAvatar, ModelAvatar } from '../common/BrandIcons';
 import { getLocalAgentProbeCopy } from '../../i18n/local-agents';
-import { AgentModelsPanel } from './AgentModelsPanel';
 
 export function LocalAgentsSection() {
   const locale = useAppStore((s) => s.locale);
@@ -44,7 +41,6 @@ export function LocalAgentsSection() {
   const closeSettings = useAppStore((s) => s.closeSettings);
   const pushToast = useAppStore((s) => s.pushToast);
 
-  const [goStatus, setGoStatus] = useState<AgentModelsStatus>();
   const [agentQuery, setAgentQuery] = useState('');
   const [onlyInstalled, setOnlyInstalled] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -83,9 +79,6 @@ export function LocalAgentsSection() {
     localAgents.find((a) => a.id === selectedId) ?? filteredAgents[0] ?? localAgents[0] ?? null;
   const inspecting = Boolean(activeAgent && inspectingId === activeAgent.id);
 
-  const goId = activeAgent?.id === 'agy' ? 'antigravity' : activeAgent?.id;
-  const goSelected = goStatus?.enabled && selectedId === null;
-  const followsGo = goStatus?.enabled && goStatus.agents.some(a => a.id === goId && a.state === 'switched' && !!a.model);
 
   const requestedModel = activeAgent
     ? selectedModelByAgent[activeAgent.id] ??
@@ -94,7 +87,7 @@ export function LocalAgentsSection() {
         : '')
     : '';
 
-  const activeAgentSelectedModel = activeAgent?.models.includes(requestedModel) ? requestedModel : '';
+  const activeAgentSelectedModel = requestedModel !== 'default' && activeAgent?.models.includes(requestedModel) ? requestedModel : '';
 
   const activeAgentSelectedReasoning = activeAgent
     ? selectedReasoningByAgent[activeAgent.id] ??
@@ -244,21 +237,6 @@ export function LocalAgentsSection() {
             <span className="otv-sc-pill otv-sc-pill--success">1</span>
           </div>
 
-          {goStatus?.enabled && (
-            <Button
-              type="button"
-              variant="plain"
-              className="otv-sc-list-item"
-              data-active={!creating && goSelected}
-              onClick={() => {
-                setCreating(false);
-                setSelectedId(null);
-              }}
-            >
-              <ProviderAvatar providerId="opendesign" size="sm" />
-              <span className="otv-sc-list-item-name">OpenDesign GO</span>
-            </Button>
-          )}
 
           <div className="otv-sc-list-search-row">
             <div className="otv-sc-search-wrap">
@@ -300,7 +278,7 @@ export function LocalAgentsSection() {
 
         <div className="otv-sc-list-scroll">
           {filteredAgents.map((agent) => {
-            const active = !creating && !goSelected && activeAgent?.id === agent.id;
+            const active = !creating && activeAgent?.id === agent.id;
             const probeState = getLocalAgentProbeState(agent);
             const dotClass =
               probeState === 'ready'
@@ -360,9 +338,6 @@ export function LocalAgentsSection() {
       {/* Right Column: Agent Setup & Model Picker */}
       <div className="otv-sc-detail-col">
         <div className="otv-sc-detail-inner">
-          {!creating && (!goStatus?.enabled || goSelected) && (
-            <AgentModelsPanel status={goStatus} setStatus={setGoStatus} />
-          )}
           {creating ? (
             <>
               <div className="otv-sc-page-header">
@@ -427,7 +402,7 @@ export function LocalAgentsSection() {
                 </div>
               </div>
             </>
-          ) : !goSelected && activeAgent ? (
+          ) : activeAgent ? (
             <>
               {/* Header */}
               <div className="otv-sc-detail-header">
@@ -626,11 +601,6 @@ export function LocalAgentsSection() {
                   </div>
                 </div>
 
-                {followsGo && (
-                  <div className="otv-sc-row-desc">
-                    {isZh ? '已切到 OpenDesign GO，模型跟随 GO 设置' : 'Using OpenDesign GO. The model follows your GO settings.'}
-                  </div>
-                )}
                 {addingModel && (
                   <div className="otv-sc-row-actions" style={{ width: '100%' }}>
                     <input
@@ -665,27 +635,6 @@ export function LocalAgentsSection() {
                 </div>
 
                 <div className="otv-sc-agent-models">
-                  <Button
-                    type="button"
-                    variant="plain"
-                    className="otv-sc-agent-model-row"
-                    data-active={activeAgentSelectedModel === '' ? 'true' : 'false'}
-                    onClick={() =>
-                      setSelectedModelByAgent((prev) => ({ ...prev, [activeAgent.id]: '' }))
-                    }
-                  >
-                    <AgentAvatar agent={activeAgent} size="md" />
-                    <div className="otv-sc-model-main">
-                      <div className="otv-sc-model-name">
-                        {isZh ? '跟随 Agent 默认模型' : 'Follow Agent default'}
-                      </div>
-                      <div className="otv-sc-model-meta">
-                        {isZh ? '使用该 Agent 自身配置的默认模型' : "Use the Agent's own default model"}
-                      </div>
-                    </div>
-                    {activeAgentSelectedModel === '' && <RiCheckLine size={15} aria-hidden="true" />}
-                  </Button>
-
                   {filteredAgentModels.map((item) => {
                     const modelId = item.id;
                     const chosen = activeAgentSelectedModel === modelId;
@@ -757,7 +706,7 @@ export function LocalAgentsSection() {
                     type="button"
                     variant="primary"
                     size="sm"
-                    disabled={!activeAgent.installed || activeAgent.isCustom}
+                    disabled={!activeAgentSelectedModel || !activeAgent.installed || activeAgent.isCustom}
                     onClick={() => void handleSetDefault()}
                   >
                     {isZh ? '设为默认 Agent' : 'Set as default Agent'}
@@ -767,7 +716,7 @@ export function LocalAgentsSection() {
                     variant="secondary"
                     size="sm"
                     icon={<RiFolderOpenLine size={13} aria-hidden="true" />}
-                    disabled={!activeAgent.installed || activeAgent.isCustom}
+                    disabled={!activeAgentSelectedModel || !activeAgent.installed || activeAgent.isCustom}
                     onClick={() => void handleUseInProject()}
                   >
                     <span>{isZh ? '在当前项目中使用' : 'Use in this project'}</span>

@@ -1,3 +1,4 @@
+import { BRAND } from '../../shared/brand.ts';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { isSafeRelativeAssetPath } from '../../shared/asset-urls.ts';
@@ -65,7 +66,7 @@ export function importExternalStoryManifest(opts: {
   if (!('format' in raw)) {
     const parsed = storySchema.safeParse({ ...raw, ...identity, sourceKind: undefined });
     if (!parsed.success || parsed.data.schemaVersion !== INTERACTIVE_SCHEMA_VERSION
-      || !parsed.data.nodes.some(node => node.id === parsed.data.startNodeId)) invalid('Invalid OpenTV story.');
+      || !parsed.data.nodes.some(node => node.id === parsed.data.startNodeId)) invalid(`Invalid ${BRAND.displayName} story.`);
     return {
       ...parsed.data, ...identity, title: title || parsed.data.title,
       coverAssetPath: cover ?? parsed.data.coverAssetPath, coverUrl: cover ? undefined : parsed.data.coverUrl,

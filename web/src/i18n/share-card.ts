@@ -1,0 +1,26 @@
+export const shareCard = {
+  zh: {
+    badgeText: 'AI 影视创作工作室',
+    headline: '在无限画布上编排分镜<br><span class="accent">从剧本到成片</span>',
+    subcopy: '用 Codex 拆解剧本，连接自己的模型生成镜头。在故事板上调整顺序、配音和字幕，再导出视频。',
+    pills: ['短剧', '漫剧', '互动影游', '本地项目'],
+    stat1Label: '分镜画幅',
+    stat1Val: '9:16 竖屏 · 16:9 横屏',
+    stat2Label: '导出格式',
+    stat2Val: 'MP4 视频 · SRT 字幕',
+    caption1: '霓虹雨夜 · 9:16 短剧',
+    caption2: '赛博长安 · 16:9 漫剧',
+  },
+  en: {
+    badgeText: 'AI Video Studio',
+    headline: 'Plan shots on an infinite canvas<br><span class="accent">From script to final cut</span>',
+    subcopy: 'Break down a script with Codex and generate shots with your own models. Arrange clips, narration and captions on the storyboard before export.',
+    pills: ['Short dramas', 'Motion comics', 'Interactive stories', 'Local projects'],
+    stat1Label: 'Shot formats',
+    stat1Val: 'Portrait · Landscape',
+    stat2Label: 'Export formats',
+    stat2Val: 'MP4 video · SRT captions',
+    caption1: 'Neon Rain · 9:16 Drama',
+    caption2: 'Cyber Chang’an · Comic',
+  },
+} as const;

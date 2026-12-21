@@ -139,7 +139,7 @@ export async function runNode(
       );
       const explicitLocalOrByokPrefix = Boolean(
         requestedNode.data.model &&
-          /^(?:fal:|wavespeed:|ark:|local\/|local-|minimax-h3-local)/i.test(requestedNode.data.model.trim()),
+          /^(?:fal:|wavespeed:|lingke:|ark:|local\/|local-|minimax-h3-local)/i.test(requestedNode.data.model.trim()),
       );
       isOpenDesignVideo =
         !explicitNonOpenDesignProvider &&

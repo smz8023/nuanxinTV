@@ -51,7 +51,6 @@ import {
 } from '@shared/agent-utils';
 import { hasTextHistory } from '@shared/agent-session-utils';
 import { buildAssetUrl } from '@shared/asset-urls';
-import { DEFAULT_MODEL_BY_MODALITY } from '@shared/model-presets';
 import { isModelAvailable } from '@shared/model-capabilities';
 import type {
   AgentExecutionMode,
@@ -59,7 +58,6 @@ import type {
   AgentSession,
   AssetKind,
   AssetRef,
-  LocalAgentInfo,
   MentionItem,
 } from '@shared/types';
 import { publicSkillTrackingId } from '@shared/skill-catalog';
@@ -69,7 +67,7 @@ import { ComposerAttachmentTray, FileKindIcon } from '@/components/common/Compos
 import { useAgentTextModels } from '../../store/useAgentTextModels';
 import { agentDraftKey, agentDraftScope, canvasKey, useAppStore } from '@/store/useAppStore';
 import { useSkillsStore } from '@/store/useSkillsStore';
-import { hasPendingSelection, resolveAgentSend, saveAgentSelection } from '@/store/agentSend';
+import { hasPendingSelection, saveAgentSelection } from '@/store/agentSend';
 import {
   MAX_COMPOSER_FILES,
   MAX_UPLOAD_FILE_BYTES,
@@ -287,13 +285,7 @@ export const AgentPanel: React.FC<{ dock: 'sidebar' | 'floating' }> = ({ dock })
   const switching = !!serviceChoice && serviceChoice.sessionId === activeSession?.id;
   const isolated = !!activeSession?.textOnly || paused || switching;
   const signedIn = useAppStore((s) => s.accountStatus?.signedIn);
-  const needsSelection = currentAgentId === 'opentv-native' && !!activeSession?.modelId && !currentModelId;
-  const previewModelId =
-    needsSelection && !signedIn
-      ? selection.textModels.find(
-          (m) => m.id === activeSession?.modelId && m.providerKind === 'atlascloud',
-        )?.id
-      : undefined;
+  const needsSelection = selection.textModels.length > 0 && !currentModelId;
   const currentReasoning = activeSession?.reasoning ?? defaultReasoning;
   const currentMode: AgentExecutionMode = activeSession?.mode ?? draftMode;
   const currentPermissionMode: AgentPermissionMode =
@@ -301,32 +293,13 @@ export const AgentPanel: React.FC<{ dock: 'sidebar' | 'floating' }> = ({ dock })
 
   const discoveredAgents = allLocalAgents.length > 0 ? allLocalAgents : localAgents;
 
-  const activeAgentInfo = useMemo<LocalAgentInfo | undefined>(() => {
-    if (currentAgentId === 'opentv-native') {
-      return {
-        id: 'opentv-native',
-        label: isZh ? `${BRAND.displayName} 智能导演` : `${BRAND.displayName} Native`,
-        bin: 'builtin',
-        installed: true,
-        builtin: true,
-        supportsMcp: true,
-        auth: 'ready',
-        models: models.filter((m) => m.modality === 'text').map((m) => m.id),
-      };
-    }
-    return discoveredAgents.find((a) => a.id === currentAgentId);
-  }, [currentAgentId, discoveredAgents, models, isZh]);
-
-  const engineLabel = activeAgentInfo?.label || currentAgentId;
+  const activeAgentInfo = discoveredAgents.find(a => a.id === currentAgentId);
+  const engineLabel = currentAgentId === 'opentv-native'
+    ? selection.textModels.find(m => m.id === currentModelId)?.displayName || t.settings.chooseChat
+    : activeAgentInfo?.label || currentAgentId;
 
   const authRecovery = useMemo<AgentAuthRecoveryInfo>(() => {
     const alts: Array<{ id: string; label: string }> = [];
-    if (currentAgentId !== 'opentv-native') {
-      alts.push({
-        id: 'opentv-native',
-        label: isZh ? `${BRAND.displayName} 智能导演` : `${BRAND.displayName} Native`,
-      });
-    }
     for (const ag of discoveredAgents) {
       if (ag.id !== currentAgentId && ag.installed && ag.auth !== 'missing') {
         alts.push({ id: ag.id, label: ag.label });
@@ -348,7 +321,7 @@ export const AgentPanel: React.FC<{ dock: 'sidebar' | 'floating' }> = ({ dock })
       loginHint: activeAgentInfo?.loginHint,
       alternatives: alts,
     };
-  }, [currentAgentId, discoveredAgents, engineLabel, activeAgentInfo, isZh]);
+  }, [currentAgentId, discoveredAgents, engineLabel, activeAgentInfo]);
 
   useEffect(() => {
     if (activeProjectId && activeCanvasId) {
@@ -763,9 +736,7 @@ export const AgentPanel: React.FC<{ dock: 'sidebar' | 'floating' }> = ({ dock })
       }
       const nextAgentLabel =
         next.agentId === 'opentv-native'
-          ? ctx.isZh
-            ? `${BRAND.displayName} 智能导演`
-            : `${BRAND.displayName} Native`
+          ? t.settings.customText
           : ctx.discoveredAgents.find((a) => a.id === next.agentId)?.label || next.agentId;
 
       if (ctx.activeProjectId && ctx.activeCanvasId) {
@@ -823,27 +794,25 @@ export const AgentPanel: React.FC<{ dock: 'sidebar' | 'floating' }> = ({ dock })
         });
       }
     },
-    [updateAgentSession, createSession, pushToast, rememberAgentSelection],
+    [updateAgentSession, createSession, pushToast, rememberAgentSelection, t],
   );
 
   const handleQuickSwitchAgent = useCallback(
     async (targetAgentId: string) => {
       const ctx = latestCtxRef.current;
-      const target =
-        targetAgentId === 'opentv-native'
-          ? undefined
-          : ctx.discoveredAgents.find((a) => a.id === targetAgentId);
-      const items = target ? getAgentModelItems(target) : [];
-      const nextModel =
-        targetAgentId === 'opentv-native'
-          ? DEFAULT_MODEL_BY_MODALITY.text
-          : items[0]?.id || 'default';
+      const target = ctx.discoveredAgents.find(a => a.id === targetAgentId);
+      const items = getAgentModelItems(target);
+      if (items.length !== 1) {
+        pushToast(t.settings.chooseChatHint, 'info');
+        return;
+      }
+      const nextModel = items[0].id;
       await handleModelPickerSelect({
         agentId: targetAgentId,
         modelId: nextModel,
       });
     },
-    [handleModelPickerSelect],
+    [handleModelPickerSelect, pushToast, t],
   );
 
   const handleUpdateMode = async (nextMode: AgentExecutionMode) => {
@@ -983,18 +952,13 @@ export const AgentPanel: React.FC<{ dock: 'sidebar' | 'floating' }> = ({ dock })
         return false;
       }
       const pending = hasPendingSelection(canvasKey(ctx.activeProjectId, ctx.activeCanvasId));
-      if (!pending && ctx.activeSession && !ctx.currentModelId) {
-        const signIn = ctx.signedIn === false && ctx.activeSession.modelId?.startsWith('opendesign:');
+      if (!pending && !ctx.currentModelId) {
         pushToast(
           ctx.modelsLoading
             ? ctx.isZh
               ? '正在加载模型…'
               : 'Loading models…'
-            : signIn
-              ? ctx.isZh
-                ? '请先登录 OpenDesign 账号。'
-                : 'Sign in to OpenDesign first.'
-              : ctx.needsSelection
+            : ctx.needsSelection
                 ? ctx.isZh
                   ? '请先选择可用模型。'
                   : 'Select an available model first.'
@@ -1005,7 +969,7 @@ export const AgentPanel: React.FC<{ dock: 'sidebar' | 'floating' }> = ({ dock })
         );
         return false;
       }
-      if (!pending && ctx.activeSession && !ctx.canUseModel()) return false;
+      if (!pending && !ctx.canUseModel()) return false;
 
       let finalContent =
         trimmed ||
@@ -1281,8 +1245,6 @@ export const AgentPanel: React.FC<{ dock: 'sidebar' | 'floating' }> = ({ dock })
     Boolean(choices.executionScope) ||
     Boolean(choices.requiredProviderId);
   const panelClass = dock === 'floating' ? 'otv-agent-floating' : 'otv-agent-sidebar';
-  const sessionScopeLabel =
-    currentAgentId === 'opentv-native' ? (isZh ? '本地' : 'Local') : engineLabel;
 
   const starterPrompts = useMemo(
     () =>
@@ -1404,7 +1366,7 @@ export const AgentPanel: React.FC<{ dock: 'sidebar' | 'floating' }> = ({ dock })
             <span className="otv-truncate">
               {activeSession?.title || (isZh ? '新对话' : 'New Chat')}
             </span>
-            <span className="otv-session-scope-pill">{sessionScopeLabel}</span>
+            <span className="otv-session-scope-pill">{engineLabel}</span>
             {unreadCount > 0 && !isRunning && !hasPendingApproval && (
               <span className="otv-unread-badge" title={t.agentStatus.unread(unreadCount)}>
                 {t.agentStatus.unread(unreadCount)}
@@ -1535,11 +1497,6 @@ export const AgentPanel: React.FC<{ dock: 'sidebar' | 'floating' }> = ({ dock })
         )}
       </div>
 
-      {currentAgentId === 'opentv-native' && accountStatus?.reauthRequired && (
-        <Button variant="secondary" size="sm" onClick={() => openModal('settings', 'account')}>
-          {isZh ? '授权已过期，重新登录后请手动发送' : 'Session expired. Sign in, then send manually.'}
-        </Button>
-      )}
       {/* Main timeline or empty state */}
       <div
         ref={streamRef}
@@ -2410,7 +2367,7 @@ export const AgentPanel: React.FC<{ dock: 'sidebar' | 'floating' }> = ({ dock })
               />
               <AgentModelPicker
                 agentId={currentAgentId}
-                modelId={currentModelId || previewModelId || ''}
+                modelId={currentModelId}
                 reasoning={currentReasoning}
                 align="start"
                 compact

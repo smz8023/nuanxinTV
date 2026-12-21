@@ -4,14 +4,14 @@
     "name": "OpenTV Contributors",
     "url": "https://github.com/nexu-io/opentv"
   },
-  "description": "Official OpenTV Agent Plugin marketplace — headless MCP tools and built-in short drama, motion comic, director, and 3D Sculta skills.",
+  "description": "Official 暖心TV Agent Plugin marketplace — headless MCP tools and built-in short drama, motion comic, director, and 3D Sculta skills.",
   "version": "0.1.3",
   "plugins": [
     {
       "name": "opentv",
       "source": "./",
       "version": "0.1.3",
-      "description": "Drive local-first OpenTV infinite-canvas AI video, 9:16 short drama, and motion comic pipelines from Claude Code via MCP tools and 4 production skills.",
+      "description": "Drive local-first 暖心TV infinite-canvas AI video, 9:16 short drama, and motion comic pipelines from Claude Code via MCP tools and 4 production skills.",
       "author": {
         "name": "OpenTV Contributors",
         "url": "https://github.com/nexu-io/opentv"

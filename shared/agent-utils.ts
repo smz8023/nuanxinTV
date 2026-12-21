@@ -1005,8 +1005,8 @@ export function formatReasoningLabel(level: string, isZh = false): string {
 
 export function getAgentModelItems(agent: Pick<LocalAgentInfo, 'models' | 'modelItems'> | undefined): AgentModelOption[] {
   if (!agent) return [];
-  if (agent.modelItems && agent.modelItems.length > 0) return agent.modelItems;
-  return (agent.models ?? []).map((id) => ({ id, label: id, source: 'cli' as const }));
+  const items = agent.modelItems?.length ? agent.modelItems : (agent.models ?? []).map(id => ({ id, label: id, source: 'cli' as const }));
+  return items.filter(item => item.id && item.id !== 'default');
 }
 
 export function matchSupportedReasoning(

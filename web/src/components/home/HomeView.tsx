@@ -24,7 +24,6 @@ import { IconButton } from 'open-design-ui/icon-button';
 import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from 'open-design-ui/dropdown';
 import { useNavigate } from 'react-router';
 import type { AgentPermissionMode } from '@shared/agent-types';
-import { getAgentModelItems } from '@shared/agent-utils';
 import {
   HOME_IMPORT_ACCEPT,
   PROJECT_IMPORT_ACCEPT,
@@ -182,31 +181,9 @@ export function HomeView() {
       ? persistedAgent?.modelId
       : undefined;
 
-  const { selectedModelId: nativeOrCliFallbackModelId, canUseModel } = useAgentTextModels(
-    selectedAgentId,
-    persistedModelId,
-    undefined,
-    'session',
+  const { selectedModelId, canUseModel } = useAgentTextModels(
+    selectedAgentId, persistedModelId, undefined, 'session',
   );
-  const selectedModelId = useMemo(() => {
-    if (selectedAgentId === 'opentv-native') {
-      return bootstrapped && nativeOrCliFallbackModelId
-        ? nativeOrCliFallbackModelId
-        : persistedModelId || nativeOrCliFallbackModelId;
-    }
-    return (
-      persistedModelId ||
-      (selectedAgentInfo ? getAgentModelItems(selectedAgentInfo)[0]?.id : undefined) ||
-      nativeOrCliFallbackModelId ||
-      'default'
-    );
-  }, [
-    selectedAgentId,
-    bootstrapped,
-    nativeOrCliFallbackModelId,
-    persistedModelId,
-    selectedAgentInfo,
-  ]);
 
   const selectedReasoning = useMemo(() => {
     if (canonicalAgentId(persistedAgent?.agentId) !== selectedAgentId) {
@@ -252,9 +229,6 @@ export function HomeView() {
   const modelsLoaded = useAppStore((s) => s.modelsLoaded);
   const modelsStatus = useAppStore((s) => s.modelsStatus);
   const modelsLoading = modelsStatus !== 'error' && (!modelsLoaded || modelsStatus === 'loading' || modelsStatus === 'idle');
-  const noModels = isZh
-    ? '暂无可用模型，请在设置中检查模型配置。'
-    : 'No models available. Check model settings.';
   const zipInputRef = useRef<HTMLInputElement | null>(null);
   const filesInputRef = useRef<HTMLInputElement | null>(null);
   const attachFilesInputRef = useRef<HTMLInputElement | null>(null);
@@ -551,6 +525,10 @@ export function HomeView() {
       permissionMode: effectivePermissionMode,
       reasoning: effectiveReasoning,
     };
+    if (!selectedModelId) {
+      return pushToast(modelsLoading ? (isZh ? '正在加载模型…' : 'Loading models…') : t.settings.chooseChatHint, 'warning');
+    }
+    if (!canUseModel()) return;
     if (needsProviderSetupForAgent(selectedAgentId, accountStatus, providers, bootstrapped)) {
       useAppStore.setState({
         modal: {
@@ -583,13 +561,6 @@ export function HomeView() {
       });
       return;
     }
-    if (!canUseModel()) return;
-    if (selectedAgentId === 'opentv-native' && !selectedModelId) {
-      return pushToast(
-        modelsLoading ? (isZh ? '正在加载模型…' : 'Loading models…') : noModels,
-        'warning',
-      );
-    }
     setMentionOpen(false);
     setSlashOpen(false);
     setSettingsOpen(false);
@@ -607,7 +578,7 @@ export function HomeView() {
         initialFiles: filesToUpload.length ? filesToUpload : undefined,
         launchAgent: true,
         agentId: selectedAgentId,
-        modelId: selectedModelId || 'default',
+        modelId: selectedModelId,
         explicitSettings,
         reasoning: effectiveReasoning,
         mode: executionMode,
@@ -1127,7 +1098,7 @@ export function HomeView() {
                 />
                 <AgentModelPicker
                   agentId={selectedAgentId}
-                  modelId={selectedModelId || 'default'}
+                  modelId={selectedModelId}
                   reasoning={selectedReasoning}
                   side="bottom"
                   align="start"
