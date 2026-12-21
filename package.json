@@ -117,10 +117,10 @@
     "@vitejs/plugin-react": "^4.7.0",
     "concurrently": "^10.1.0",
     "open-design-ui-lint": "^2.0.0",
-    "oxlint": "1.96.0",
+    "oxlint": "1.98.0",
     "postcss": "^8.5.35",
     "postcss-selector-parser": "^7.2.1",
-    "puppeteer-core": "^26.1.0",
+    "puppeteer-core": "^26.2.0",
     "typescript": "^5.9.3",
     "vite": "^6.4.5"
   },
