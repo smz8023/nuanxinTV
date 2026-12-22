@@ -1,3 +1,4 @@
+import { templateListPath } from '../../platform/studioSpace';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import RiArrowRightLine from 'open-design-ui/icons/arrow-right-line';
 import RiCheckLine from 'open-design-ui/icons/check-line';
@@ -38,7 +39,6 @@ import {
 import { TemplateCoverImage } from './TemplateCoverImage';
 import { LazyStyle } from '@/components/common/LazyStyle';
 import templateDetailModalCss from './template-detail-modal.css?inline';
-
 export { formatModelLabel, resolveTemplateMode, type ResolvedTemplateMode };
 
 export interface TemplateCategoryMeta {
@@ -519,7 +519,7 @@ export function TemplateDetailModal({
   onRemix,
 }: TemplateDetailModalProps) {
   const t = useI18n();
-  const featuredHref = useHref('/featured');
+  const featuredHref = useHref(templateListPath);
   const zh = useAppStore((s) => s.locale === 'zh-CN');
   const pushToast = useAppStore((s) => s.pushToast);
 

@@ -38,6 +38,7 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
   const syncHomeRoute = useAppStore((s) => s.syncHomeRoute);
   const openModal = useAppStore((s) => s.openModal);
   const matchedTab = pathToHomeTab(location.pathname);
+  const emptyCommunity = studioRole && (matchedTab === 'featured' || matchedTab === 'skills');
   const mainRef = useRef<HTMLElement>(null);
 
   // The scroll container survives navigation. Reset it only when changing sections.
@@ -103,8 +104,8 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
                 to={homeTabToPath(item.id)}
                 className={({ isActive }) => `otv-nav-item ${isActive ? 'active' : ''}`}
                 data-testid={`nav-${item.id}`}
-                onMouseEnter={() => void preloadHomeTab(item.id)}
-                onFocus={() => void preloadHomeTab(item.id)}
+                onMouseEnter={() => { if (!studioRole) void preloadHomeTab(item.id); }}
+                onFocus={() => { if (!studioRole) void preloadHomeTab(item.id); }}
                 onClick={() =>
                   trackUiClick('sidebar', 'nav_item', {
                     option_value: item.id,
@@ -144,7 +145,7 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
         style={hostChrome ? { padding: 'var(--od-space-16) var(--od-space-20)' } : undefined}
       >
         <div className="otv-home-container">
-          {hostChrome && matchedTab === 'featured' && (
+          {!emptyCommunity && hostChrome && matchedTab === 'featured' && (
             <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--od-space-6)', marginBottom: 'var(--od-space-14)' }}>
               {communityNav.map((item) => {
                 const Icon = item.icon;
@@ -177,7 +178,7 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
             resetKey={location.pathname}
             onGoHome={() => void navigate('/')}
           >
-            <Outlet />
+            {!emptyCommunity && <Outlet />}
           </LazyBoundary>
         </div>
       </main>

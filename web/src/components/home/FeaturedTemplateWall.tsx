@@ -1,4 +1,4 @@
-import { localCatalog } from '../../platform/studioSpace';
+import { localCatalog, templateListPath } from '../../platform/studioSpace';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import RiArrowRightLine from 'open-design-ui/icons/arrow-right-line';
 import { FeaturedTemplateCard } from './FeaturedTemplateCard';
@@ -382,7 +382,7 @@ export function FeaturedTemplateWall({
             size="md"
             onClick={() => {
               trackUiClick('featured_wall', 'view_all_templates');
-              void navigate('/featured');
+              void navigate(templateListPath);
             }}
           >
             {zh
@@ -496,8 +496,8 @@ export function FeaturedTemplateWall({
             className="otv-template-link"
             size="md"
             onClick={() => {
-              const target = category === 'recommended' ? '/featured' : `/featured?category=${encodeURIComponent(category)}`;
-              void navigate(target);
+              const separator = templateListPath.includes('?') ? '&' : '?';
+              void navigate(category === 'recommended' ? templateListPath : templateListPath + separator + 'category=' + encodeURIComponent(category));
             }}
           >
             {zh ? `查看全部 ${items.length} 个模板` : `View all ${items.length} templates`}

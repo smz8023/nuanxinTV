@@ -207,7 +207,20 @@ test('template manager creates and publishes a template, retired routes lead hom
     assert.equal(new URL(page.url()).pathname, '/');
     assert.equal(await page.$('a[href="/' + route + '"]'), null);
   }
-  await page.goto(url + '/featured', { waitUntil: 'domcontentloaded' });
+  const lists: string[] = [];
+  page.on('request', req => {
+    if (/^\/api\/(?:opentv\/)?(?:templates|skills)(?:\/|$)/.test(new URL(req.url()).pathname)) lists.push(req.url());
+  });
+  for (const tab of ['featured', 'skills']) {
+    await page.goto(url + '/' + tab, { waitUntil: 'networkidle2' });
+    await page.waitForSelector('[data-testid="nav-' + tab + '"].active');
+    assert.equal(await page.$eval('main.otv-home-main', el => el.innerText.trim()), '');
+    assert.equal(await page.$('.otv-home-container > *'), null);
+  }
+  assert.deepEqual(lists, []);
+  await page.click('[data-testid="nav-home"]');
+  await page.waitForSelector('.otv-featured-header .otv-template-link');
+  await page.click('.otv-featured-header .otv-template-link');
   await page.waitForSelector('[data-testid="manage-templates"]');
   await page.click('[data-testid="manage-templates"]');
   await page.waitForSelector('[data-testid="library-new"]:not(:disabled)');
