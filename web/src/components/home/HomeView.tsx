@@ -57,6 +57,7 @@ import {
   extractClipboardFiles,
   getFileVisualKind,
 } from '../../utils/composerFiles';
+import { studioRole } from '../../platform/studioSpace';
 import { FeaturedTemplateWall } from './FeaturedTemplateWall';
 import { HomeExamples } from './HomeExamples';
 import { RecentProjects } from './RecentProjects';
@@ -1365,11 +1366,9 @@ export function HomeView() {
         </div>
       </section>
 
-      <FeaturedTemplateWall
-        busy={busy}
-        openingCaseId={openingCaseId}
-        onOpeningChange={setOpeningCaseId}
-      />
+      {!studioRole && (
+        <FeaturedTemplateWall busy={busy} openingCaseId={openingCaseId} onOpeningChange={setOpeningCaseId} />
+      )}
     </div>
   );
 }

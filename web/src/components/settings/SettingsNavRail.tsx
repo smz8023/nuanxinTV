@@ -1,6 +1,7 @@
 import { studioRole } from '../../platform/studioSpace';
 import { useI18n } from '../../store/useI18n';
-import { useMemo, useRef, useState } from 'react';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
+import { Suspense, useMemo, useRef, useState } from 'react';
 import RiArchiveStackLine from 'open-design-ui/icons/archive-stack-line';
 import RiArrowLeftLine from 'open-design-ui/icons/arrow-left-line';
 import { SettingsSearch } from './SettingsSearch';
@@ -20,6 +21,8 @@ import { Button } from 'open-design-ui/button';
 import { Menu } from 'open-design-ui/menu';
 import { settingsNavFor } from '../../i18n/settings-nav';
 import { useAppStore, type SettingsSection } from '../../store/useAppStore';
+
+const LibraryManager = lazyWithRetry(() => import('../home/LibraryManager'), { name: 'LibraryManager' });
 
 type NavGroupKey = 'personal' | 'modelsConnections' | 'preferences' | 'resources';
 
@@ -76,6 +79,7 @@ export function SettingsNavRail({ windowsUpdates, section, onSelectSection, onCl
   const voiceEnabled = useAppStore(s => s.runtimeConfig.killSwitches?.openSkydive !== false);
   const t = useMemo(() => settingsNavFor(locale === 'zh-CN' ? 'zh-CN' : 'en-US', windowsUpdates),
     [locale, windowsUpdates]);
+  const [managing, setManaging] = useState(false);
   const [navSearch, setNavSearch] = useState('');
   const navSearchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -125,6 +129,13 @@ export function SettingsNavRail({ windowsUpdates, section, onSelectSection, onCl
         onClick={() => window.location.assign('/studio/account')}>
         <span>{studioRole === 'owner' ? copy.settings.studioUsers : copy.settings.studioAccount}</span>
       </Button>}
+      {studioRole === 'owner' && (
+        <Button type="button" variant="ghost" size="sm" icon={<RiArchiveStackLine size={14} />}
+          data-testid="manage-templates" onClick={() => setManaging(true)}>
+          <span>{copy.library.manage}</span>
+        </Button>
+      )}
+      {managing && <Suspense fallback={null}><LibraryManager close={() => setManaging(false)} /></Suspense>}
       <SettingsSearch
         inputRef={navSearchInputRef}
         placeholder={t.searchPlaceholder}

@@ -177,12 +177,14 @@ test('web login, manual user creation, member settings and sign out', async t =>
   await signIn('artist', 'example-user-test');
   const picker = '[data-testid="home-agent-picker"]';
   await page.waitForSelector(picker + '[data-value=""]');
+  assert.equal(await page.$('[data-testid="home-featured-wall"], .otv-template-link'), null);
   await page.click(picker);
   await page.waitForSelector('.otv-picker-empty-cta');
   assert.equal(await page.$('.otv-picker-popover [role="option"]'), null);
   assert.doesNotMatch(await page.evaluate(() => document.body.innerText), /智能导演|暖心TV Native/);
   await page.click('.otv-picker-empty-cta');
   await page.waitForSelector('[data-testid="settings-providers-panel"] input[type="password"]', { visible: true });
+  assert.equal(await page.$('[data-testid="manage-templates"]'), null);
   const panel = await page.evaluate(() => document.body.innerText);
   assert.match(panel, /MiniMax H3/);
   assert.doesNotMatch(panel, /lingke|灵客|lk888|Base URL/i);

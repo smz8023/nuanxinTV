@@ -178,7 +178,7 @@ test('owner manages shared templates and members see only live media, without re
   assert.deepEqual(await list(), []);
 });
 
-test('template manager creates and publishes a template, retired routes lead home', async t => {
+test('studio home stays template-free after publishing from settings and visiting legacy links', async t => {
   const chrome = resolveChromeBinary();
   if (!chrome) return t.skip('Chrome required');
   const root = await mkdtemp(join(tmpdir(), 'library-ui-'));
@@ -219,8 +219,12 @@ test('template manager creates and publishes a template, retired routes lead hom
   }
   assert.deepEqual(lists, []);
   await page.click('[data-testid="nav-home"]');
-  await page.waitForSelector('.otv-featured-header .otv-template-link');
-  await page.click('.otv-featured-header .otv-template-link');
+  const checkHome = async () => {
+    await page.waitForSelector('[data-testid="home-composer-input"]');
+    assert.equal(await page.$('.otv-home-templates, .otv-featured-grid, .otv-template-link, [data-testid="manage-templates"]'), null);
+  };
+  await checkHome();
+  await page.click('[data-testid="sidebar-settings-btn"]');
   await page.waitForSelector('[data-testid="manage-templates"]');
   await page.click('[data-testid="manage-templates"]');
   await page.waitForSelector('[data-testid="library-new"]:not(:disabled)');
@@ -233,6 +237,12 @@ test('template manager creates and publishes a template, retired routes lead hom
   await page.waitForSelector('.otv-library-item');
   assert.match(await page.$eval('.otv-library-item', el => el.textContent), /Studio sample/);
   await page.keyboard.press('Escape');
-  await page.waitForSelector('.otv-featured-grid');
-  assert.match(await page.$eval('.otv-featured-grid', el => el.textContent), /Studio sample/);
+  await page.waitForSelector('.otv-library', { hidden: true });
+  lists.length = 0;
+  for (const path of ['/', '/?templates=all', '/?template=sample']) {
+    await page.goto(url + path, { waitUntil: 'networkidle2' });
+    await checkHome();
+    assert.doesNotMatch(await page.$eval('main', el => el.innerText), /Studio sample/);
+  }
+  assert.deepEqual(lists, []);
 });

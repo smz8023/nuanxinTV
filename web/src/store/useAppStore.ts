@@ -1869,8 +1869,7 @@ function createAppStore(
       });
 
       // Probe slow endpoints (including cold local CLI discovery) in background so Canvas renders immediately.
-      const emptyCommunity = studioRole && /^\/(featured|skills)\/?$/.test(window.location.pathname);
-      const bootTemplatesSeq = !emptyCommunity && templatesRequest === 0 ? ++templatesRequest : -1;
+      const bootTemplatesSeq = !studioRole && templatesRequest === 0 ? ++templatesRequest : -1;
       void Promise.allSettled([
         get().refreshModels(),
         get().refreshAgents(),
@@ -1965,7 +1964,7 @@ function createAppStore(
     // The lazy home shell can mount while a startup deep link is already opening.
     if (state.route === 'home' && state.homeTab === homeTab && state.activeProjectId === null) return;
     workspaceNavSeq += 1;
-    if (studioRole && !templatesRequest && homeTab === 'home') void get().refreshTemplates();
+    if (studioRole && !templatesRequest && homeTab === 'projects') void get().refreshTemplates();
     set({ route: 'home', homeTab, activeProjectId: null });
   },
 

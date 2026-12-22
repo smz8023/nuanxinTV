@@ -1,6 +1,4 @@
-import { studioRole } from '../../platform/studioSpace';
-import { lazyWithRetry } from '../../utils/lazyWithRetry';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import RiDeleteBinLine from 'open-design-ui/icons/delete-bin-line';
 import RiPlayLine from 'open-design-ui/icons/play-line';
 import RiRefreshLine from 'open-design-ui/icons/refresh-line';
@@ -16,10 +14,7 @@ import { useI18n } from '../../store/useI18n';
 import { markCanvasPendingTemplateLayout } from '../canvas/useTemplateAutoLayout';
 import { FeaturedTemplateWall } from './FeaturedTemplateWall';
 
-const LibraryManager = lazyWithRetry(() => import('./LibraryManager'), { name: 'LibraryManager' });
-
 export function CommunityView() {
-  const [managing, setManaging] = useState(false);
   const t = useI18n();
   const navigate = useNavigate();
   const locale = useAppStore((s) => s.locale);
@@ -130,29 +125,21 @@ export function CommunityView() {
         openingCaseId={openingId}
         onOpeningChange={setOpeningId}
         headerRight={
-          <div className="otv-form-row">
-            {studioRole === 'owner' && (
-              <Button type="button" variant="primary" size="lg" onClick={() => setManaging(true)} data-testid="manage-templates">
-                {t.library.manage}
-              </Button>
-            )}
-            <Button
-              type="button"
-              variant="secondary"
-              size="lg"
-              disabled={refreshing}
-              loading={refreshing}
-              icon={refreshing ? undefined : <RiRefreshLine size={14} aria-hidden="true" />}
-              onClick={() => void handleRefreshTemplates()}
-              data-testid="featured-refresh-btn"
-            >
-              <span>{refreshing ? t.community.refreshing : t.app.refresh}</span>
-            </Button>
-          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
+            disabled={refreshing}
+            loading={refreshing}
+            icon={refreshing ? undefined : <RiRefreshLine size={14} aria-hidden="true" />}
+            onClick={() => void handleRefreshTemplates()}
+            data-testid="featured-refresh-btn"
+          >
+            <span>{refreshing ? t.community.refreshing : t.app.refresh}</span>
+          </Button>
         }
       />
 
-      {managing && <Suspense fallback={null}><LibraryManager close={() => setManaging(false)} /></Suspense>}
       {customTemplates.length > 0 && (
         <section className="otv-featured-section">
           <div className="otv-form-row" style={{ flexWrap: 'wrap' }}>
