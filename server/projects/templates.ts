@@ -4,7 +4,7 @@ import type { ProviderService } from '../providers/store.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { isWorkflowSource } from '../../shared/node-validation.ts';
@@ -514,6 +514,7 @@ export interface ListTemplatesOptions {
 }
 
 export class TemplateStore {
+  library?: import('../studio/template-library.ts').TemplateLibrary;
   readonly templatesPath: string;
   readonly prismCatalog: PrismTemplateCatalog;
   readonly interactivePrismCatalog: PrismTemplateCatalog | null;
@@ -538,11 +539,6 @@ export class TemplateStore {
     } catch {
       return [];
     }
-  }
-
-  private async writeCustomTemplates(list: WorkflowTemplate[]): Promise<void> {
-    await mkdir(path.dirname(this.templatesPath), { recursive: true });
-    await writeJsonAtomic(this.templatesPath, list);
   }
 
   private static builtinTemplates(): WorkflowTemplate[] {
@@ -572,6 +568,7 @@ export class TemplateStore {
     opts: ListTemplatesOptions = {},
   ): Promise<WorkflowTemplate[]> {
     const locale = opts.locale ?? 'zh-CN';
+    if (this.library) return this.library.list(await this.readCustomTemplates(), locale, category);
     const [custom, prismResult] = await Promise.all([
       this.readCustomTemplates(),
       this.prismCatalog
@@ -625,7 +622,7 @@ export class TemplateStore {
 
   async getTemplate(id: string, opts: ListTemplatesOptions = {}): Promise<WorkflowTemplate | undefined> {
     const direct = (await this.listTemplates(undefined, opts)).find((t) => t.id === id);
-    if (direct) return direct;
+    if (direct || this.library) return direct;
     // Keep legacy repository/built-in starters resolvable by explicit ID (e.g. DSH deep links
     // and existing project/template references) even when omitted from online catalog listings.
     const locale = opts.locale ?? 'zh-CN';
@@ -636,10 +633,11 @@ export class TemplateStore {
   }
 
   async getCatalogStatus(): Promise<PrismTemplateCatalogStatus> {
-    return this.prismCatalog.getStatus();
+    return this.library?.status() ?? this.prismCatalog.getStatus();
   }
 
   async refreshCatalog(): Promise<PrismTemplateCatalogStatus> {
+    if (this.library) return this.library.status();
     await Promise.all([
       this.prismCatalog.sync(true),
       this.prismCatalog.getRepositoryTemplates(true),
@@ -661,6 +659,7 @@ export class TemplateStore {
       throw new Error('Template name is required');
     }
     const existing = await this.readCustomTemplates();
+    if (input.id?.trim() && await this.library?.reserved(input.id.trim())) throw new Error('Reserved template ID');
     const sanitizedNodes: CanvasNode[] = storedNodes(input.nodes ?? []).map((n) => ({
       ...structuredClone(n),
       data: {
@@ -690,7 +689,7 @@ export class TemplateStore {
     };
 
     const next = [template, ...existing.filter((t) => t.id !== template.id)];
-    await this.writeCustomTemplates(next);
+    await writeJsonAtomic(this.templatesPath, next);
     return template;
   }
 
@@ -701,13 +700,14 @@ export class TemplateStore {
     const existing = await this.readCustomTemplates();
     const filtered = existing.filter((t) => t.id !== id);
     if (filtered.length === existing.length) {
+      if (this.library) return false;
       const repoTemplates = await this.prismCatalog.getRepositoryTemplates().catch(() => []);
       if (repoTemplates.some((t) => t.id === id)) {
         throw new Error('Cannot delete built-in workflow template');
       }
       return false;
     }
-    await this.writeCustomTemplates(filtered);
+    await writeJsonAtomic(this.templatesPath, filtered);
     return true;
   }
 
@@ -728,7 +728,7 @@ export class TemplateStore {
 
     opts.signal?.throwIfAborted();
     if (template.bundleSha256) {
-      const zipBytes = await this.prismCatalog.downloadVerifiedBundle(template, opts.signal);
+      const zipBytes = await (this.library ?? this.prismCatalog).downloadVerifiedBundle(template, opts.signal);
       opts.signal?.throwIfAborted();
       opts.onPersist?.();
       let { project, canvas } = await importProjectZip(projectStore, zipBytes, {
@@ -790,7 +790,7 @@ export class TemplateStore {
     }
     opts.signal?.throwIfAborted();
     if (template.bundleSha256) {
-      const zipBytes = await this.prismCatalog.downloadVerifiedBundle(template, opts.signal);
+      const zipBytes = await (this.library ?? this.prismCatalog).downloadVerifiedBundle(template, opts.signal);
       opts.signal?.throwIfAborted();
       opts.onPersist?.();
       let canvas = await importCanvasFromZip(projectStore, projectId, zipBytes, {

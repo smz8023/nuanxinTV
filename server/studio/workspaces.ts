@@ -29,13 +29,14 @@ function memberRoute(c: Context): Response | undefined {
   // The member runtime rejects CLI sessions and unbound model requests.
   if (/^\/projects\/[^/]+\/agent\/sessions(?:\/[^/]+(?:\/(?:read|turn|stop|abort|approve|confirm|events|messages))?)?$/.test(route)) return;
   if (/^\/(?:health|events|tracking\/config|runtime-config|update-readiness|models|assets|settings|analytics\/usage|prompt\/(?:optimize|translate))$/.test(route)) return;
-  if (/^\/(?:providers|jobs|materials|templates|interactive|remake)(?:\/|$)/.test(route)) return;
+  if (/^\/(?:providers|jobs|materials|templates|remake)(?:\/|$)/.test(route)) return;
   if (/^\/projects(?:\/|$)/.test(route) && !/\/(?:link|agent|3d)(?:\/|$)/.test(route)) return;
   return c.json({ error: 'Local feature unavailable' }, 403);
 }
 
-export async function workspacePool(root: string, env: NodeJS.ProcessEnv) {
+export async function workspacePool(root: string, env: NodeJS.ProcessEnv, library: string) {
   const attach = await credentialBridge(root);
+  await mkdir(library, { recursive: true, mode: 0o700 });
   const workers = new Map<string, Worker>();
   const sockets = await mkdtemp(join(tmpdir(), 'otv-'));
   async function open(id: string) {
@@ -50,10 +51,12 @@ export async function workspacePool(root: string, env: NodeJS.ProcessEnv) {
       execArgv: ['--experimental-strip-types', '--permission', '--allow-child-process',
         ...['server', 'shared', 'scripts', 'mcp', 'node_modules', 'web/dist', 'templates', 'skills', 'package.json', 'packages/opentv/open-design.json']
           .map(item => '--allow-fs-read=' + join(REPO_ROOT, item)),
+        '--allow-fs-read=' + library,
         '--allow-fs-read=' + home, '--allow-fs-write=' + home,
         '--allow-fs-write=' + socket, '--allow-fs-read=' + socket,
         ...['/usr/bin','/usr/local/bin','/opt/homebrew/bin','/bin',process.execPath].map(p => '--allow-fs-read=' + p)],
       env: {
+        OPENTV_LOCAL_TEMPLATES_DIR: library,
         PATH: env.PATH, HOME: home, USERPROFILE: home, TMPDIR: temp, TMP: temp, TEMP: temp,
         OPENTV_SAFE_STORAGE: '1', OPENTV_HOME: join(home, '.opentv'), OPENTV_CONFIG_PATH: join(home, '.opentv', 'config.json'),
         OPENTV_PROJECTS_DIR: join(home, 'projects'), OPENTV_TELEMETRY: '0', OPENTV_WORKSPACE_CHILD: '1',

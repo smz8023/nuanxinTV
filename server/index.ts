@@ -2271,6 +2271,10 @@ export async function createServer(
 
   // ==================== TEMPLATES & USAGE ANALYTICS ====================
 
+  const libraryDir = access?.library ?? (options.studioMember && env.OPENTV_LOCAL_TEMPLATES_DIR);
+  if (libraryDir) {
+    (await import('./studio/template-admin.ts')).mountLibrary(api, libraryDir, templateStore, store, !!access);
+  }
   api.get('/templates', async (c) => {
     const category =
       (c.req.query('category') as WorkflowTemplate['category'] | undefined) ||
@@ -2300,16 +2304,7 @@ export async function createServer(
   });
 
   api.post('/templates', async (c) => {
-    const body = (await c.req.json()) as {
-      id?: string;
-      name: string;
-      description?: string;
-      category?: WorkflowTemplate['category'];
-      aspectRatio?: AspectRatio;
-      tags?: string[];
-      nodes: CanvasDocument['nodes'];
-      edges: CanvasDocument['edges'];
-    };
+    const body = await c.req.json<Parameters<TemplateStore['saveTemplate']>[0]>();
     const template = await templateStore.saveTemplate(body);
     return c.json({ template }, 201);
   });
@@ -3522,7 +3517,7 @@ export async function createServer(
   });
 
   mountLazyRemake(app, remake);
-  mountLazyInteractive(app, lazyInteractive({
+  if (!options.studioLogin && !options.studioMember) mountLazyInteractive(app, lazyInteractive({
     store, providers, templateStore, canAccessProject: options.canAccessProject ? canReadProject : undefined,
   }));
   registerExamplePreviews(app);

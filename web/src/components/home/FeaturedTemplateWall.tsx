@@ -1,3 +1,4 @@
+import { localCatalog } from '../../platform/studioSpace';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import RiArrowRightLine from 'open-design-ui/icons/arrow-right-line';
 import { FeaturedTemplateCard } from './FeaturedTemplateCard';
@@ -91,7 +92,7 @@ export function FeaturedTemplateWall({
     );
 
     const toFeaturedCase = (tpl: (typeof templates)[number]): FeaturedCanvasCase => {
-      const local = fallbackByServerId.get(tpl.id);
+      const local = localCatalog ? undefined : fallbackByServerId.get(tpl.id);
       const en = tpl.i18n?.['en-US'];
       const cn = tpl.i18n?.['zh-CN'];
       const mappedCategory = mapTemplateCategory(tpl.category);
@@ -142,6 +143,8 @@ export function FeaturedTemplateWall({
         isOfficial: Boolean(local),
       };
     };
+
+    if (localCatalog) return templates.filter(tpl => tpl.source === 'library').map(toFeaturedCase);
 
     const mappedPrism: FeaturedCanvasCase[] = templates
       .filter((tpl) => tpl.source === 'prism')
@@ -196,7 +199,7 @@ export function FeaturedTemplateWall({
   const preview = useMemo(() => {
     if (!previewId) return null;
     const direct = featuredItems.find((item) => item.id === previewId || item.serverTemplateId === previewId);
-    if (direct) return direct;
+    if (localCatalog || direct) return direct ?? null;
     const legacy = FEATURED_CANVAS_CASES.find((item) => item.id === previewId || item.serverTemplateId === previewId);
     return legacy ? { ...legacy, isOfficial: true } : null;
   }, [featuredItems, previewId]);
@@ -215,7 +218,7 @@ export function FeaturedTemplateWall({
     if (!tplParam || handledQueryTemplateRef.current === tplParam) return;
     const found =
       featuredItems.find((item) => item.id === tplParam || item.serverTemplateId === tplParam) ??
-      FEATURED_CANVAS_CASES.find((item) => item.id === tplParam || item.serverTemplateId === tplParam);
+      (!localCatalog && FEATURED_CANVAS_CASES.find((item) => item.id === tplParam || item.serverTemplateId === tplParam));
     if (found) {
       handledQueryTemplateRef.current = tplParam;
       setPreviewId(found.id);
@@ -251,6 +254,7 @@ export function FeaturedTemplateWall({
           const mode = resolveTemplateMode(item);
           return modeFilter === 'agent-remix' ? mode === 'agent-remix' : mode !== 'agent-remix';
         });
+    if (localCatalog) return filtered;
     const visible = [...filtered];
     const title = (item: FeaturedCanvasCase) => (zh ? item.titleZh : item.titleEn).trim().toLowerCase();
     // Only move a nearby alternative forward. Small catalogs can still show repeats.

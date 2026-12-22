@@ -263,6 +263,7 @@ describe('OpenDesign TV History Router & SPA Fallback Tests', () => {
         '/usage',
         '/pricing',
         '/academy',
+        '/interactive',
         '/featured',
         '/challenge',
         '/projects/demo-proj',
@@ -394,14 +395,10 @@ describe('OpenDesign TV History Router & SPA Fallback Tests', () => {
       jsFiles.some((f) => f.startsWith('HelpModal-')),
       'Expected lazy HelpModal chunk',
     );
-    assert.ok(
-      jsFiles.some((f) => f.startsWith('PricingModal-')),
-      'Expected lazy PricingModal chunk',
-    );
-    assert.ok(
-      jsFiles.some((f) => f.startsWith('PricingPage-')),
-      'Expected lazy PricingPage chunk',
-    );
+    assert.ok(jsFiles.some(f => f.startsWith('LibraryManager-')), 'Expected lazy template management chunk');
+    for (const retired of ['PricingModal-', 'PricingPage-', 'InteractiveHubPage-', 'InteractiveWorkspacePage-']) {
+      assert.equal(jsFiles.some(f => f.startsWith(retired)), false, 'Unexpected retired chunk ' + retired);
+    }
 
     for (const file of jsFiles) {
       const info = await stat(path.join(assetsDir, file));
@@ -1646,7 +1643,7 @@ describe('OpenDesign TV History Router & SPA Fallback Tests', () => {
     }
   });
 
-  it('keeps HelpModal cards unclipped in short viewports and verifies restored community & pricing entries', async (t) => {
+  it('keeps HelpModal cards unclipped in short viewports and redirects retired navigation entries', async (t) => {
     const indexPath = path.join(WEB_DIST_DIR, 'index.html');
     const chromeBinary = resolveChromeBinary();
     if (!existsSync(indexPath) || !chromeBinary) {
@@ -1676,39 +1673,11 @@ describe('OpenDesign TV History Router & SPA Fallback Tests', () => {
       await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 20_000 });
       await page.waitForSelector('[data-testid="home-view"]', { timeout: 10_000 });
 
-      // Usage remains directly routable, but only Pricing belongs in the billing navigation.
-      assert.equal(await page.$('.otv-sidebar-footer a[href="/usage"]'), null);
-      for (const restoredTestId of [
-        'nav-academy',
-        'nav-challenge',
-        'nav-pricing',
-      ]) {
-        assert.ok(
-          await page.$(`[data-testid="${restoredTestId}"]`),
-          `Expected ${restoredTestId} to be present`,
-        );
-      }
-      await page.click('[data-testid="sidebar-user-btn"]');
-      await page.waitForSelector('[data-testid="sidebar-settings-btn"]', { timeout: 10_000 });
-      assert.ok(
-        await page.$('[data-testid="sidebar-membership-btn"]'),
-        'Expected sidebar-membership-btn to be present in user popover',
-      );
-      await page.keyboard.press('Escape');
-
-      await page.click('[data-testid="nav-pricing"]');
-      await page.waitForSelector('.tv-pricing', { timeout: 10_000 });
-      assert.equal(new URL(page.url()).pathname, '/pricing');
-
-      // Direct navigation to restored routes renders their views cleanly
-      for (const [restoredRoute, expectedSelector] of [
-        ['/academy', 'main h1.otv-page-title'],
-        ['/challenge', 'main h1.otv-page-title'],
-        ['/usage', '[data-testid="usage-view"]'],
-      ] as const) {
-        await page.goto(`${url}${restoredRoute}`, { waitUntil: 'domcontentloaded', timeout: 20_000 });
-        await page.waitForSelector(expectedSelector, { timeout: 10_000 });
-        assert.equal(await page.$('[data-testid="not-found-page"]'), null);
+      for (const route of ['academy', 'challenge', 'interactive', 'pricing', 'usage']) {
+        assert.equal(await page.$('a[href="/' + route + '"]'), null);
+        await page.goto(url + '/' + route, { waitUntil: 'domcontentloaded', timeout: 20_000 });
+        await page.waitForSelector('[data-testid="home-view"]', { timeout: 10_000 });
+        assert.equal(new URL(page.url()).pathname, '/');
       }
 
       // Also verify modal cards (HelpModal) do not get vertically crushed in short viewports.

@@ -8,7 +8,6 @@ import RiCursorLine from 'open-design-ui/icons/cursor-line';
 import RiEqualizerLine from 'open-design-ui/icons/equalizer-line';
 import RiExpandDiagonalLine from 'open-design-ui/icons/expand-diagonal-line';
 import RiFlowChart from 'open-design-ui/icons/flow-chart';
-import RiGitBranchLine from 'open-design-ui/icons/git-branch-line';
 import RiHand from 'open-design-ui/icons/hand';
 import RiLayoutGridLine from 'open-design-ui/icons/layout-grid-line';
 import RiLoader4Line from 'open-design-ui/icons/loader-4-line';
@@ -246,8 +245,6 @@ export const CanvasBottomBar: React.FC<CanvasBottomBarProps> = ({
             >
               {viewMode === 'storyboard' ? (
                 <RiClapperboardLine size={14} aria-hidden="true" />
-              ) : viewMode === 'interactive' ? (
-                <RiGitBranchLine size={14} aria-hidden="true" />
               ) : (
                 <RiFlowChart size={14} aria-hidden="true" />
               )}
@@ -295,19 +292,6 @@ export const CanvasBottomBar: React.FC<CanvasBottomBarProps> = ({
               {copy.labels.storyboard}
             </span>
             {viewMode === 'storyboard' && <RiCheckLine size={13} aria-hidden="true" />}
-          </Button>
-          <Button
-            type="button"
-            variant="plain"
-            className={cn('otv-mention-item', viewMode === 'interactive' && 'active')}
-            data-testid="switch-view-interactive"
-            onClick={() => handleSwitchViewMode('interactive')}
-          >
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--od-space-6)' }}>
-              <RiGitBranchLine size={14} aria-hidden="true" />
-              {copy.labels.interactive}
-            </span>
-            {viewMode === 'interactive' && <RiCheckLine size={13} aria-hidden="true" />}
           </Button>
         </PopoverContent>
       </Popover>

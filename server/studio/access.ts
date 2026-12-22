@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { standaloneApiPrefix } from '../../shared/api-prefix.ts';
 import { getCookie, setCookie } from 'hono/cookie';
 import type { Context, MiddlewareHandler } from 'hono';
@@ -8,7 +9,8 @@ import { workspacePool } from './workspaces.ts';
 
 export async function studioAccess(home: string, env: NodeJS.ProcessEnv) {
   const accounts = await openAccounts(home);
-  const pool = await workspacePool(home, env);
+  const library = resolve(env.OPENTV_LOCAL_TEMPLATES_DIR?.trim() || resolve(home, '..', 'template-library'));
+  const pool = await workspacePool(home, env, library);
   const publicOrigin = httpOrigin(env.OPENTV_PUBLIC_ORIGIN?.replace(/\/+$/, '') ?? '');
   const secure = publicOrigin?.startsWith('https://') ?? false;
   const cookie = secure ? '__Host-studio' : 'studio-session';
@@ -100,5 +102,5 @@ export async function studioAccess(home: string, env: NodeJS.ProcessEnv) {
       c.res = new Response(html, { headers });
     }
   };
-  return { middleware, publicOrigin, close: async () => { accounts.close(); await pool.close(); } };
+  return { middleware, publicOrigin, library, close: async () => { accounts.close(); await pool.close(); } };
 }

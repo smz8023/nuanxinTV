@@ -84,6 +84,7 @@ const optionalBodies = new Set([
 ]);
 
 export const multipartRoutes: ReadonlySet<string> = new Set([
+  'POST /template-library',
   'POST /remake/sessions', 'PATCH /remake/sessions/:projectId/roles/:roleId',
   'POST /remake/sessions/:projectId/swap-actor', 'POST /remake/adapt/analyze',
   'POST /remake/adapt/:analysisId/upload-cast',

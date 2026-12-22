@@ -1,3 +1,4 @@
+import type { LibrarySummary } from '@shared/template-library';
 import type { CreateSessionInput, UpdateAgentSessionPatch } from '@shared/agent-session-utils';
 import type { StitchOptions } from './stitch-options';
 import { BRAND } from '../../../shared/brand.ts';
@@ -345,6 +346,13 @@ async function readAccount(data: unknown, recheck = true): Promise<AccountStatus
 const draftScopeHeaders = { 'X-OpenTV-Draft-Scope': '1' };
 
 export const api = {
+  templateLibrary: {
+    read: () => request<LibrarySummary>('/template-library'),
+    save: (body: FormData) => request<LibrarySummary>('/template-library', { method: 'POST', body }),
+    sync: (revision: string) => request<LibrarySummary>('/template-library/sync', { method: 'POST', body: JSON.stringify({ revision }) }),
+    remove: (id: string, revision: string) => request<LibrarySummary>(
+      '/template-library/' + encodeURIComponent(id) + '?revision=' + encodeURIComponent(revision), { method: 'DELETE' }),
+  },
   async getHealth(): Promise<HealthResponse> {
     return request<HealthResponse>('/health');
   },
@@ -715,27 +723,16 @@ export const api = {
     });
   },
 
-  async listTemplatesWithStatus(opts?: {
-    locale?: string;
-    refresh?: boolean;
-  }): Promise<{ templates: WorkflowTemplate[]; syncError?: string }> {
+  async listTemplatesWithStatus(opts?: { locale?: string; refresh?: boolean }) {
     const params = new URLSearchParams();
     if (opts?.locale) params.set('locale', opts.locale);
     if (opts?.refresh) params.set('refresh', '1');
     const qs = params.toString();
-    const data = await request<unknown>(
-      qs ? `/templates?${qs}` : '/templates',
-      opts?.refresh ? { cache: 'no-store' } : undefined,
+    const data = await request<{ templates: WorkflowTemplate[]; syncError?: unknown }>(
+      qs ? `/templates?${qs}` : '/templates', opts?.refresh ? { cache: 'no-store' } : undefined,
     );
     const templates = unwrap<WorkflowTemplate[]>(data, 'templates');
-    const syncError =
-      data &&
-      typeof data === 'object' &&
-      'syncError' in data &&
-      typeof data.syncError === 'string' &&
-      data.syncError.trim()
-        ? data.syncError.trim()
-        : undefined;
+    const syncError = typeof data?.syncError === 'string' ? data.syncError.trim() || undefined : undefined;
     return { templates, syncError };
   },
 

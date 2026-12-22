@@ -3,8 +3,6 @@ import RiUserLine from 'open-design-ui/icons/user-line';
 import { PortalContainer } from '../../productRoot';
 import { use, useEffect, useLayoutEffect, useRef } from 'react';
 import RiKanbanView from 'open-design-ui/icons/kanban-view';
-import RiAwardLine from 'open-design-ui/icons/award-line';
-import RiBookOpenLine from 'open-design-ui/icons/book-open-line';
 import RiEditBoxLine from 'open-design-ui/icons/edit-box-line';
 import RiMultiImageLine from 'open-design-ui/icons/multi-image-line';
 import RiPlugLine from 'open-design-ui/icons/plug-line';
@@ -14,7 +12,6 @@ import RiSettings3Line from 'open-design-ui/icons/settings-3-line';
 import RiSparkling2Line from 'open-design-ui/icons/sparkling-2-line';
 import RiStackLine from 'open-design-ui/icons/stack-line';
 import RiFilmLine from 'open-design-ui/icons/film-line';
-import RiGitBranchLine from 'open-design-ui/icons/git-branch-line';
 import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
@@ -55,18 +52,15 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
   const mainNav: Array<{ id: HomeTab; label: string; icon: typeof RiEditBoxLine }> = [
     { id: 'home', label: t.app.home, icon: RiEditBoxLine },
     { id: 'remake', label: t.app.adaptDrama, icon: RiFilmLine },
-    { id: 'interactive', label: t.app.interactiveFilm, icon: RiGitBranchLine },
     { id: 'projects', label: t.app.projects, icon: RiKanbanView },
     { id: 'assets', label: t.app.assets, icon: RiMultiImageLine },
     { id: 'mcp', label: t.app.mcp, icon: RiPlugLine },
     { id: 'plugins', label: t.app.plugins, icon: RiPuzzleLine },
   ];
 
-  const communityNav: Array<{ id: HomeTab; label: string; icon: typeof RiBookOpenLine }> = [
+  const communityNav: Array<{ id: HomeTab; label: string; icon: typeof RiSparkling2Line }> = [
     { id: 'featured', label: t.app.featured, icon: RiSparkling2Line },
     { id: 'skills', label: t.app.skills, icon: RiStackLine },
-    { id: 'academy', label: t.app.academy, icon: RiBookOpenLine },
-    { id: 'challenge', label: t.app.challenge, icon: RiAwardLine },
   ];
 
   return (
@@ -150,7 +144,7 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
         style={hostChrome ? { padding: 'var(--od-space-16) var(--od-space-20)' } : undefined}
       >
         <div className="otv-home-container">
-          {hostChrome && (matchedTab === 'academy' || matchedTab === 'featured' || matchedTab === 'challenge') && (
+          {hostChrome && matchedTab === 'featured' && (
             <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--od-space-6)', marginBottom: 'var(--od-space-14)' }}>
               {communityNav.map((item) => {
                 const Icon = item.icon;

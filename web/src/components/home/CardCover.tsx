@@ -1,3 +1,4 @@
+import { localCatalog } from '../../platform/studioSpace';
 import { productMediaUrl } from '../../api/transport';
 import { useEffect, useMemo, useState } from 'react';
 import type { AssetItem, ProjectMetadata } from '@shared/types';
@@ -50,7 +51,7 @@ export function useProjectCovers(projects: ProjectMetadata[]) {
       const source = templates.find(t => t.id === project.sourceTemplateId);
       // Older projects may have only the template title, sometimes without the genre suffix.
       const title = project.name.split(' · ')[0].replaceAll('’', "'");
-      const template = FEATURED_CANVAS_CASES.find(item => project.sourceTemplateId
+      const template = localCatalog ? undefined : FEATURED_CANVAS_CASES.find(item => project.sourceTemplateId
         ? item.serverTemplateId === project.sourceTemplateId
         : [item.titleZh, item.titleEn].some(name => name.split(' · ')[0] === title)
           || project.description?.includes(`《${item.titleZh}》`));

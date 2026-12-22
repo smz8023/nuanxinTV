@@ -213,7 +213,7 @@ export const StoryboardView: React.FC = () => {
     setSelectedItemId(history[nextIdx] ?? null);
   };
 
-  const switchView = (mode: 'canvas' | 'interactive') => {
+  const switchView = (mode: 'canvas') => {
     setViewMode(mode);
     if (activeProjectId) void navigate(buildWorkspacePath(activeProjectId, mode, activeCanvasId));
   };
@@ -739,17 +739,6 @@ export const StoryboardView: React.FC = () => {
         onClick={() => switchView('canvas')}
       >
         <span>{copy.backToCanvas}</span>
-      </Button>
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        className="otv-sb-back-pill gap-1"
-        data-testid="storyboard-open-interactive-btn"
-        icon={<RiGitBranchLine size={13} aria-hidden="true" />}
-        onClick={() => switchView('interactive')}
-      >
-        <span>{copy.interactive}</span>
       </Button>
     </div>
   );

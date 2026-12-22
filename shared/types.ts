@@ -508,7 +508,7 @@ export interface WorkflowTemplate {
   aspectRatio: AspectRatio;
   tags: string[];
   builtin?: boolean;
-  source?: 'builtin' | 'repository' | 'prism' | 'custom';
+  source?: 'builtin' | 'repository' | 'prism' | 'custom' | 'library';
   author?: string;
   badge?: string;
   estCost?: string;
