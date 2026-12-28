@@ -33,11 +33,11 @@
   },
   "devDependencies": {
     "@electron/fuses": "1.8.0",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "electron": "43.9.2",
     "electron-builder": "26.18.1",
-    "esbuild": "0.25.12",
-    "playwright": "1.66.0",
+    "esbuild": "0.28.2",
+    "playwright": "1.66.1",
     "resedit": "1.7.2"
   },
   "homepage": "https://github.com/nexu-io/opentv",
